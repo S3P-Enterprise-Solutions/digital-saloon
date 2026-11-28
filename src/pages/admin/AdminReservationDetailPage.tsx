@@ -90,7 +90,7 @@ export const AdminReservationDetailPage: React.FunctionComponent<
             <Typography>
               {reservation.firstName} {reservation.lastName}
             </Typography>
-            <Typography>{reservation.phone}</Typography>
+            {reservation.phone ? <Typography>{reservation.phone}</Typography> : null}
             {reservation.email ? <Typography>{reservation.email}</Typography> : null}
             {reservation.notes ? (
               <Typography variant="body2">

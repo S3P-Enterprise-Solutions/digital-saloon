@@ -80,7 +80,7 @@ export type ReservationSource = v.InferOutput<typeof reservationSourceSchema>
 export const reservationSchema = v.object({
   firstName: v.pipe(v.string(), v.minLength(1), v.maxLength(80)),
   lastName: v.pipe(v.string(), v.minLength(1), v.maxLength(80)),
-  phone: v.pipe(v.string(), v.minLength(1), v.maxLength(40)),
+  phone: v.pipe(v.string(), v.maxLength(40)),
   email: v.nullable(v.pipe(v.string(), v.email())),
   notes: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(1000)))),
   serviceId: v.pipe(v.string(), v.minLength(1)),

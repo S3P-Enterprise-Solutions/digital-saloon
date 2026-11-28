@@ -6,6 +6,11 @@ import {
   Button,
   ButtonBase,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
   Divider,
   FormControl,
   FormControlLabel,
@@ -29,6 +34,7 @@ import GroupOutlinedIcon from '@mui/icons-material/GroupOutlined'
 import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined'
 import type {
   EmployeeAccountInput,
+  ManagedUserAccount,
   NewAccountInput,
   StaffOverview,
 } from '../../data/adminAccessApi'
@@ -76,6 +82,14 @@ export type AdminSettingsPageProps = {
     onToggle: (enabled: boolean) => void
   }
   staffOverview?: StaffOverview
+  userAccounts?: {
+    accounts: ManagedUserAccount[] | undefined
+    loading: boolean
+    error: string | null
+    deletingUid: string | null
+    deleteError: string | null
+    onDelete: (uid: string) => Promise<void>
+  }
   onCreateFirstAdmin?: (input: NewAccountInput) => Promise<void>
   onCreateEmployee?: (input: EmployeeAccountInput) => Promise<void>
   employeeManagementEnabled?: boolean
@@ -745,6 +759,7 @@ export const AdminSettingsPage: React.FunctionComponent<AdminSettingsPageProps> 
   isPrimaryAdmin,
   demoMode,
   staffOverview,
+  userAccounts,
   onCreateFirstAdmin,
   onCreateEmployee,
   employeeManagementEnabled,
@@ -760,6 +775,7 @@ export const AdminSettingsPage: React.FunctionComponent<AdminSettingsPageProps> 
   googleCalendar,
 }) => {
   const { t } = useLocale()
+  const [accountToDelete, setAccountToDelete] = useState<ManagedUserAccount | null>(null)
 
   return (
     <Stack spacing={4} sx={{ maxWidth: 760 }}>
@@ -921,6 +937,153 @@ export const AdminSettingsPage: React.FunctionComponent<AdminSettingsPageProps> 
               onCreate={onCreateFirstAdmin}
             />
           )}
+        </Paper>
+      ) : null}
+
+      {isOperator && userAccounts ? (
+        <Paper
+          component="section"
+          aria-labelledby="settings-operator-accounts"
+          sx={{ p: { xs: 2, sm: 3 } }}
+        >
+          <Typography id="settings-operator-accounts" variant="h2" sx={{ mb: 0.5 }}>
+            {t('admin.accountsTitle')}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            {t('admin.accountsHint')}
+          </Typography>
+
+          {userAccounts.loading ? <CircularProgress size={24} /> : null}
+          {userAccounts.error ? <Alert severity="error">{userAccounts.error}</Alert> : null}
+          {userAccounts.deleteError ? (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {userAccounts.deleteError}
+            </Alert>
+          ) : null}
+
+          {!userAccounts.loading &&
+          !userAccounts.error &&
+          userAccounts.accounts &&
+          userAccounts.accounts.length === 0 ? (
+            <Alert severity="info">{t('admin.accountsEmpty')}</Alert>
+          ) : null}
+
+          {userAccounts.accounts && userAccounts.accounts.length > 0 ? (
+            <Stack spacing={1.5} divider={<Divider flexItem />}>
+              {userAccounts.accounts.map((account) => (
+                <Box
+                  key={account.uid}
+                  sx={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 1.5,
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <Box sx={{ minWidth: 0 }}>
+                    <Stack
+                      direction="row"
+                      spacing={1}
+                      sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+                    >
+                      <Typography sx={{ fontWeight: 600 }}>
+                        {account.displayName || account.email || account.uid}
+                      </Typography>
+                      <Chip
+                        size="small"
+                        variant="outlined"
+                        label={
+                          account.isPrimaryAdmin
+                            ? t('admin.accountRolePrimaryAdmin')
+                            : account.role === 'admin'
+                              ? t('admin.accountRoleAdmin')
+                              : account.role === 'employee'
+                                ? t('admin.accountRoleEmployee')
+                                : account.role === 'user'
+                                  ? t('admin.accountRoleUser')
+                                  : t('admin.accountRoleUnknown')
+                        }
+                      />
+                    </Stack>
+                    {account.email ? (
+                      <Typography variant="body2" color="text.secondary">
+                        {account.email}
+                      </Typography>
+                    ) : null}
+                  </Box>
+                  <Button
+                    size="small"
+                    color="error"
+                    variant="outlined"
+                    disabled={userAccounts.deletingUid !== null}
+                    onClick={() => setAccountToDelete(account)}
+                  >
+                    {userAccounts.deletingUid === account.uid
+                      ? t('admin.accountsDeleting')
+                      : t('admin.accountsDelete')}
+                  </Button>
+                </Box>
+              ))}
+            </Stack>
+          ) : null}
+
+          <Dialog
+            open={accountToDelete !== null}
+            onClose={() => {
+              if (!userAccounts.deletingUid) setAccountToDelete(null)
+            }}
+            aria-labelledby="delete-account-dialog-title"
+          >
+            <DialogTitle id="delete-account-dialog-title">
+              {t('admin.accountsDeleteConfirmTitle')}
+            </DialogTitle>
+            <DialogContent>
+              <Stack spacing={1.5}>
+                <DialogContentText>
+                  {t('admin.accountsDeleteConfirmBody', {
+                    account:
+                      accountToDelete?.email ||
+                      accountToDelete?.displayName ||
+                      accountToDelete?.uid ||
+                      '',
+                  })}
+                </DialogContentText>
+                {accountToDelete?.isPrimaryAdmin ? (
+                  <Alert severity="warning">{t('admin.accountsDeletePrimaryAdminWarning')}</Alert>
+                ) : null}
+                {userAccounts.deleteError ? (
+                  <Alert severity="error">{userAccounts.deleteError}</Alert>
+                ) : null}
+              </Stack>
+            </DialogContent>
+            <DialogActions sx={{ px: 3, pb: 2 }}>
+              <Button
+                disabled={userAccounts.deletingUid !== null}
+                onClick={() => setAccountToDelete(null)}
+              >
+                {t('admin.dialogDismiss')}
+              </Button>
+              <Button
+                color="error"
+                variant="contained"
+                disabled={userAccounts.deletingUid !== null}
+                onClick={() => {
+                  if (!accountToDelete) return
+                  void userAccounts
+                    .onDelete(accountToDelete.uid)
+                    .then(() => {
+                      setAccountToDelete(null)
+                    })
+                    .catch(() => undefined)
+                }}
+              >
+                {userAccounts.deletingUid !== null
+                  ? t('admin.accountsDeleting')
+                  : t('admin.accountsDelete')}
+              </Button>
+            </DialogActions>
+          </Dialog>
         </Paper>
       ) : null}
 

@@ -196,7 +196,7 @@ export const createManualReservation = onCall({ region: functionsRegion }, async
   const { serviceId, serviceIds } = resolveServiceIds(data)
   const manualFirstName = requireString(data.firstName, 'firstName')
   const manualLastName = requireString(data.lastName, 'lastName')
-  const manualPhone = requireString(data.phone, 'phone')
+  const manualPhone = typeof data.phone === 'string' ? data.phone.trim().slice(0, 40) : ''
   const manualEmail =
     typeof data.email === 'string' && data.email.trim().length > 0 ? data.email.trim() : null
 

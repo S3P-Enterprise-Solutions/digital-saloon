@@ -253,16 +253,22 @@ export const adminUpdateReservation = onCall({ region: functionsRegion }, async 
     durationMinutesOverride = parsed
   }
 
+  const editedFirstName = requireNonEmptyString(request.data.firstName, 'firstName')
+  const editedLastName = requireNonEmptyString(request.data.lastName, 'lastName')
+  const editedPhone =
+    typeof request.data.phone === 'string' ? request.data.phone.trim().slice(0, 40) : ''
+  const editedEmail =
+    typeof request.data.email === 'string' && request.data.email.trim().length > 0
+      ? request.data.email.trim()
+      : null
+
   const result = await updateReservationTransactional(
     {
       reservationId,
-      firstName: requireNonEmptyString(request.data.firstName, 'firstName'),
-      lastName: requireNonEmptyString(request.data.lastName, 'lastName'),
-      phone: requireNonEmptyString(request.data.phone, 'phone'),
-      email:
-        typeof request.data.email === 'string' && request.data.email.trim().length > 0
-          ? request.data.email.trim()
-          : null,
+      firstName: editedFirstName,
+      lastName: editedLastName,
+      phone: editedPhone,
+      email: editedEmail,
       serviceId,
       serviceIds,
       ...(request.data.employeeId !== undefined
@@ -289,19 +295,12 @@ export const adminUpdateReservation = onCall({ region: functionsRegion }, async 
     throw new HttpsError('failed-precondition', result.message, { reason: result.code })
   }
 
-  const editedFirstName = requireNonEmptyString(request.data.firstName, 'firstName')
-  const editedLastName = requireNonEmptyString(request.data.lastName, 'lastName')
-  const editedPhone = requireNonEmptyString(request.data.phone, 'phone')
-  const editedEmail =
-    typeof request.data.email === 'string' && request.data.email.trim().length > 0
-      ? request.data.email.trim()
-      : null
   await linkReservationToCustomer(
     {
       reservationId,
       firstName: editedFirstName,
       lastName: editedLastName,
-      phone: editedPhone,
+      phone: editedPhone || null,
       email: editedEmail,
       startAtIso: startAt.toISOString(),
       source: beforeData.source === 'ONLINE' ? 'ONLINE' : 'MANUAL',
