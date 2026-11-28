@@ -323,7 +323,9 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
             <Stack spacing={1.5}>
               <Typography variant="body2" color="text.secondary">
                 {t('book.selectedServicesCount', { count: selectedServiceIds.length })} ·{' '}
-                {t('book.totalDuration', { minutes: effectiveDurationMinutes })}
+                {t('admin.totalDurationFormatted', {
+                  duration: formatBookedTime(effectiveDurationMinutes),
+                })}
               </Typography>
               {onDurationOverrideChange ? (
                 <Stack
@@ -509,10 +511,9 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
             fullWidth
           />
           <TextField
-            label={t('book.phone')}
+            label={t('admin.phoneOptional')}
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
-            required
             fullWidth
           />
           <TextField
@@ -548,8 +549,7 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
               selectedServiceIds.length === 0 ||
               !startAt ||
               firstName.trim().length === 0 ||
-              lastName.trim().length === 0 ||
-              phone.trim().length === 0
+              lastName.trim().length === 0
             }
             onClick={() => {
               if (selectedServiceIds.length === 0 || !startAt) return
