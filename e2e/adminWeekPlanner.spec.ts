@@ -140,8 +140,8 @@ test.describe('admin week planner @smoke', () => {
     await page.getByRole('button', { name: 'Änderungen speichern' }).click()
 
     await expect(page).toHaveURL(new RegExp(`/admin/reservations/${confirmed.id}`))
-    await expect(page.getByText(`${confirmed.firstName} ${newLastName}`)).toBeVisible()
-    await expect(page.getByText('Bestätigt')).toBeVisible()
+    await expect(page.getByText(`${confirmed.firstName} ${newLastName}`).first()).toBeVisible()
+    await expect(page.getByText('Bestätigt').first()).toBeVisible()
   })
 
   test('cancel from details requires MUI dialog confirmation', async ({ page }) => {

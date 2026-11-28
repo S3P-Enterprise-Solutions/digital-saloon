@@ -66,7 +66,7 @@ test.describe('admin @smoke', () => {
     await page.getByRole('button', { name: 'Termin anlegen' }).click()
 
     await expect(page).toHaveURL(/\/admin\/reservations\//)
-    await expect(page.getByText('Telefon Kunde')).toBeVisible()
-    await expect(page.getByText('Bestätigt')).toBeVisible()
+    await expect(page.getByText('Telefon Kunde').first()).toBeVisible()
+    await expect(page.getByText('Bestätigt').first()).toBeVisible()
   })
 })

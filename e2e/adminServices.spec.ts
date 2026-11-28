@@ -126,7 +126,7 @@ test.describe('admin services @smoke', () => {
     })
 
     await page.goto(`/admin/reservations/${booked.id}`)
-    await expect(page.getByText('Herrenhaarschnitt / Taglio uomo')).toBeVisible()
+    await expect(page.getByText('Herrenhaarschnitt / Taglio uomo').first()).toBeVisible()
     await expect(page.getByText('Herrenhaarschnitt neu')).toHaveCount(0)
   })
 
