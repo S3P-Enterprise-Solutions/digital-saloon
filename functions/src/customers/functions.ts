@@ -59,9 +59,12 @@ export type CustomerHistoryItem =
       startAt: string
       endAt: string
       durationMinutes: number
+      serviceIds: string[]
       serviceName: string
       status: string
       employeeName: string | null
+      phone: string | null
+      email: string | null
       notes: string | null
       internalNote: string | null
     }
@@ -182,6 +185,11 @@ async function loadCustomerHistory(
 
       const startAt = String(data.startAt ?? '')
       const endAt = String(data.endAt ?? '')
+      const serviceIds = Array.isArray(data.serviceIds)
+        ? data.serviceIds.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+        : typeof data.serviceId === 'string' && data.serviceId.trim().length > 0
+          ? [data.serviceId.trim()]
+          : []
       history.push({
         kind: 'reservation',
         id: `res:${doc.id}`,
@@ -192,9 +200,12 @@ async function loadCustomerHistory(
           typeof data.durationMinutes === 'number'
             ? data.durationMinutes
             : minutesBetween(startAt, endAt),
+        serviceIds,
         serviceName: String(data.serviceName ?? ''),
         status: String(data.status ?? ''),
         employeeName: typeof data.employeeName === 'string' ? data.employeeName : null,
+        phone: typeof data.phone === 'string' && data.phone.trim() ? data.phone.trim() : null,
+        email: typeof data.email === 'string' && data.email.trim() ? data.email.trim() : null,
         notes: typeof data.notes === 'string' ? data.notes : null,
         internalNote: typeof data.internalNote === 'string' ? data.internalNote : null,
       })

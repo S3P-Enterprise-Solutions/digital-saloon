@@ -198,3 +198,77 @@ export function rankCustomerHistoryByService(
 
   return { items: ranked, recommendedMatch }
 }
+
+export type ServiceCatalogEntry = {
+  id: string
+  nameDe: string
+  nameIt: string
+}
+
+/**
+ * Resolves which active catalog service IDs best match a past SalonFlow or Google Calendar
+ * appointment so clicking a history entry can prefill the booking form's service checkboxes.
+ */
+export function matchServicesForHistoryItem(
+  item: CustomerHistoryItem,
+  availableServices: readonly ServiceCatalogEntry[],
+): string[] {
+  if (availableServices.length === 0) return []
+  const activeIds = new Set(availableServices.map((s) => s.id))
+
+  const matchedIds: string[] = []
+  const usedIds = new Set<string>()
+  const coveredCategories = new Set<ServiceCategory>()
+
+  if (item.kind === 'reservation' && item.serviceIds && item.serviceIds.length > 0) {
+    const exactIds = item.serviceIds.filter((id) => activeIds.has(id))
+    if (exactIds.length === item.serviceIds.length) {
+      return exactIds
+    }
+    for (const id of exactIds) {
+      usedIds.add(id)
+      matchedIds.push(id)
+      const svc = availableServices.find((s) => s.id === id)
+      if (svc) {
+        for (const cat of detectCategories(`${svc.nameDe} ${svc.nameIt}`)) {
+          coveredCategories.add(cat)
+        }
+      }
+    }
+  }
+
+  const rawText = item.kind === 'reservation' ? item.serviceName : item.title
+  const normText = normalize(rawText)
+  if (!normText) return matchedIds
+
+  // 1. Direct substring match against localized service names (DE or IT).
+  for (const service of availableServices) {
+    if (usedIds.has(service.id)) continue
+    const de = normalize(service.nameDe)
+    const it = normalize(service.nameIt)
+    if ((de.length >= 3 && normText.includes(de)) || (it.length >= 3 && normText.includes(it))) {
+      usedIds.add(service.id)
+      matchedIds.push(service.id)
+      for (const cat of detectCategories(`${service.nameDe} ${service.nameIt}`)) {
+        coveredCategories.add(cat)
+      }
+    }
+  }
+
+  // 2. Category match for any remaining detected categories (e.g. "Colpi di sole + Taglio"
+  // where "Colpi di sole" matched directly and "Taglio" matches via the haircut category).
+  const itemCategories = detectCategories(normText)
+  for (const category of itemCategories) {
+    if (coveredCategories.has(category)) continue
+    const match = availableServices.find((service) => {
+      if (usedIds.has(service.id)) return false
+      const serviceCats = detectCategories(`${service.nameDe} ${service.nameIt}`)
+      return serviceCats.has(category)
+    })
+    if (match) {
+      usedIds.add(match.id)
+      matchedIds.push(match.id)
+    }
+  }
+  return matchedIds
+}

@@ -11,9 +11,12 @@ const customerReservationHistorySchema = v.object({
   startAt: v.string(),
   endAt: v.string(),
   durationMinutes: v.number(),
+  serviceIds: v.optional(v.array(v.string())),
   serviceName: v.string(),
   status: v.string(),
   employeeName: v.nullable(v.string()),
+  phone: v.optional(v.nullable(v.string())),
+  email: v.optional(v.nullable(v.string())),
   notes: v.nullable(v.string()),
   internalNote: v.nullable(v.string()),
 })

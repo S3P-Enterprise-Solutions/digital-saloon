@@ -766,6 +766,22 @@ export const adminManualRoute = createRoute({
             resetScroll: false,
           })
         }}
+        onSetServices={(nextIds) => {
+          void navigate({
+            to: '/admin/manual',
+            search: {
+              ...manualSearchBase,
+              serviceIds: serializeServiceIds(nextIds),
+              serviceId: undefined,
+              employeeId: selectedEmployeeId ?? undefined,
+              date: selectedDate ?? undefined,
+              month: search.month,
+              time: undefined,
+            },
+            replace: true,
+            resetScroll: false,
+          })
+        }}
         onMonthAnchorChange={(anchorYmd) => {
           void navigate({
             to: '/admin/manual',

@@ -19,13 +19,14 @@ import { BookingMonthCalendar } from '../../components/BookingMonthCalendar'
 import { CustomerHistoryCard } from '../../components/CustomerHistoryCard'
 import type { AvailableSlotDto } from '../../data/bookingApi'
 import { slotsByDate, viennaTodayYmd } from '../../data/bookingCalendar'
-import type { CustomerContextResponse } from '../../data/customersApi'
+import type { CustomerContextResponse, CustomerHistoryItem } from '../../data/customersApi'
 import { formatViennaTime } from '../../data/dateFormat'
 import type { EmployeeWithId } from '../../data/employees'
 import { arePricesVisible } from '../../data/salonConfig'
 import type { Customer } from '../../data/schemas'
 import { formatServicePriceRange, localizedServiceName } from '../../data/serviceForm'
 import type { ServiceWithId } from '../../data/services'
+import { matchServicesForHistoryItem } from '../../data/serviceSimilarity'
 import { formatBookedTime } from '../../data/weekPlanner'
 import { useLocale } from '../../i18n'
 import { brand } from '../../theme'
@@ -74,6 +75,7 @@ export type AdminManualBookingPageProps = {
   submitError: string | null
   onBackClick: () => void
   onToggleService: (serviceId: string) => void
+  onSetServices?: (serviceIds: string[]) => void
   onMonthAnchorChange: (anchorYmd: string) => void
   onDateChange: (dateYmd: string) => void
   onSubmit: (input: {
@@ -117,6 +119,7 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
   submitError,
   onBackClick,
   onToggleService,
+  onSetServices,
   onMonthAnchorChange,
   onDateChange,
   onSubmit,
@@ -131,6 +134,8 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
   const [email, setEmail] = useState(initialCustomer?.email ?? '')
   const [internalNote, setInternalNote] = useState(initialCustomer?.internalNote ?? '')
   const [pickedStartAt, setStartAt] = useState<string | null>(null)
+  const [selectedHistoryItemId, setSelectedHistoryItemId] = useState<string | null>(null)
+  const [unmatchedServiceNotice, setUnmatchedServiceNotice] = useState(false)
   const preferredMatchStartAt =
     slots?.find((slot) => formatViennaTime(slot.startAt, 'de-AT') === preferredTime)?.startAt ??
     null
@@ -183,6 +188,47 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
     [selectedServiceIds, monthSlots],
   )
 
+  const handleSelectHistoryItem = (item: CustomerHistoryItem) => {
+    setSelectedHistoryItemId(item.id)
+    setStartAt(null)
+
+    const matchedServiceIds = matchServicesForHistoryItem(item, services ?? [])
+    if (matchedServiceIds.length > 0 && onSetServices) {
+      onSetServices(matchedServiceIds)
+      setUnmatchedServiceNotice(false)
+    } else {
+      setUnmatchedServiceNotice(true)
+    }
+
+    if (item.durationMinutes > 0 && onDurationOverrideChange) {
+      onDurationOverrideChange(item.durationMinutes)
+    }
+
+    const itemNote =
+      item.kind === 'reservation' ? item.internalNote || item.notes || '' : item.description || ''
+    if (itemNote.trim()) {
+      setInternalNote(itemNote.trim())
+    }
+
+    // Explicit precedence: existing form value -> reservation snapshot -> customer profile.
+    let nextPhone = phone.trim()
+    let nextEmail = email.trim()
+    if (!nextPhone && item.kind === 'reservation' && item.phone) {
+      nextPhone = item.phone
+    }
+    if (!nextPhone && customerContext?.customer?.phone) {
+      nextPhone = customerContext.customer.phone
+    }
+    if (!nextEmail && item.kind === 'reservation' && item.email) {
+      nextEmail = item.email
+    }
+    if (!nextEmail && customerContext?.customer?.email) {
+      nextEmail = customerContext.customer.email
+    }
+    if (nextPhone !== phone.trim()) setPhone(nextPhone)
+    if (nextEmail !== email.trim()) setEmail(nextEmail)
+  }
+
   return (
     <Stack spacing={3}>
       <Paper sx={{ p: 3 }}>
@@ -210,6 +256,8 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
               }}
               isOptionEqualToValue={(option, value) => option.id === value.id}
               onChange={(_, selected) => {
+                setSelectedHistoryItemId(null)
+                setUnmatchedServiceNotice(false)
                 if (!selected) {
                   setSelectedCustomerId(null)
                   return
@@ -242,6 +290,7 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
             loading={customerContextLoading}
             selectedServiceNames={selectedServiceNames}
             currentDurationMinutes={effectiveDurationMinutes}
+            selectedHistoryItemId={selectedHistoryItemId}
             onApplyDuration={
               onDurationOverrideChange
                 ? (minutes) => {
@@ -250,8 +299,15 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
                   }
                 : undefined
             }
+            onSelectHistoryItem={handleSelectHistoryItem}
             onOpenCustomer={onOpenCustomer}
           />
+
+          {unmatchedServiceNotice ? (
+            <Alert severity="info" sx={{ py: 0.5 }}>
+              {t('admin.customerContextNoServiceMatch')}
+            </Alert>
+          ) : null}
 
           <Typography variant="subtitle2">{t('admin.services')}</Typography>
           <Box
@@ -271,6 +327,7 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
                   aria-pressed={selected}
                   onClick={() => {
                     setStartAt(null)
+                    setUnmatchedServiceNotice(false)
                     onToggleService(service.id)
                   }}
                   sx={{
@@ -491,6 +548,8 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
               const next = event.target.value
               setFirstName(next)
               setSelectedCustomerId(null)
+              setSelectedHistoryItemId(null)
+              setUnmatchedServiceNotice(false)
               notifyCustomerLookup({ firstName: next, lastName, email })
             }}
             required
@@ -503,6 +562,8 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
               const next = event.target.value
               setLastName(next)
               setSelectedCustomerId(null)
+              setSelectedHistoryItemId(null)
+              setUnmatchedServiceNotice(false)
               notifyCustomerLookup({ firstName, lastName: next, email })
             }}
             required

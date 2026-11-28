@@ -11,20 +11,24 @@ import {
   Typography,
 } from '@mui/material'
 import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined'
+import CheckIcon from '@mui/icons-material/Check'
 import NotesOutlinedIcon from '@mui/icons-material/NotesOutlined'
 
-import type { CustomerContextResponse } from '../data/customersApi'
+import type { CustomerContextResponse, CustomerHistoryItem } from '../data/customersApi'
 import { formatViennaDateTime } from '../data/dateFormat'
 import { rankCustomerHistoryByService } from '../data/serviceSimilarity'
 import { formatBookedTime } from '../data/weekPlanner'
 import { useLocale } from '../i18n'
+import { brand } from '../theme'
 
 export type CustomerHistoryCardProps = {
   context: CustomerContextResponse | undefined
   loading: boolean
   selectedServiceNames: readonly string[]
   currentDurationMinutes?: number | null
+  selectedHistoryItemId?: string | null
   onApplyDuration?: (durationMinutes: number) => void
+  onSelectHistoryItem?: (item: CustomerHistoryItem) => void
   onOpenCustomer?: (customerId: string) => void
 }
 
@@ -33,7 +37,9 @@ export const CustomerHistoryCard: React.FunctionComponent<CustomerHistoryCardPro
   loading,
   selectedServiceNames,
   currentDurationMinutes,
+  selectedHistoryItemId = null,
   onApplyDuration,
+  onSelectHistoryItem,
   onOpenCustomer,
 }) => {
   const { t, intlLocale } = useLocale()
@@ -132,77 +138,142 @@ export const CustomerHistoryCard: React.FunctionComponent<CustomerHistoryCardPro
         ) : null}
 
         {topItems.length > 0 ? (
-          <Stack spacing={1} divider={<Divider flexItem />}>
-            {topItems.map(({ item, matchQuality }) => {
-              const title = item.kind === 'reservation' ? item.serviceName : item.title
-              const note =
-                item.kind === 'reservation' ? item.internalNote || item.notes : item.description
-              return (
-                <Box
-                  key={item.id}
-                  sx={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: 1,
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                    <Stack
-                      direction="row"
-                      spacing={0.75}
-                      sx={{ alignItems: 'center', flexWrap: 'wrap' }}
-                    >
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {title}
-                      </Typography>
-                      {matchQuality === 'exact' || matchQuality === 'similar' ? (
-                        <Chip
-                          size="small"
-                          color="primary"
-                          variant="outlined"
-                          label={t('admin.customerContextSimilarBadge')}
-                          sx={{ height: 20, fontSize: '0.7rem' }}
-                        />
-                      ) : null}
-                      {item.kind === 'googleCalendar' ? (
-                        <Chip
-                          size="small"
-                          variant="outlined"
-                          label={t('admin.googleCalendarEventFallback')}
-                          sx={{ height: 20, fontSize: '0.7rem' }}
-                        />
-                      ) : null}
-                    </Stack>
-                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-                      {formatViennaDateTime(item.startAt, intlLocale)}
-                      {item.durationMinutes > 0
-                        ? ` · ${formatBookedTime(item.durationMinutes)}`
-                        : ''}
-                    </Typography>
-                    {note ? (
+          <Stack spacing={1}>
+            {onSelectHistoryItem ? (
+              <Typography variant="caption" color="text.secondary">
+                {t('admin.customerContextSelectHint')}
+              </Typography>
+            ) : null}
+            <Stack spacing={1} divider={!onSelectHistoryItem ? <Divider flexItem /> : undefined}>
+              {topItems.map(({ item, matchQuality }) => {
+                const title = item.kind === 'reservation' ? item.serviceName : item.title
+                const note =
+                  item.kind === 'reservation' ? item.internalNote || item.notes : item.description
+                const isSelected = selectedHistoryItemId === item.id
+                const content = (
+                  <>
+                    <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                      <Stack
+                        direction="row"
+                        spacing={0.75}
+                        sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+                      >
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                          {title}
+                        </Typography>
+                        {matchQuality === 'exact' || matchQuality === 'similar' ? (
+                          <Chip
+                            size="small"
+                            color="primary"
+                            variant="outlined"
+                            label={t('admin.customerContextSimilarBadge')}
+                            sx={{ height: 20, fontSize: '0.7rem' }}
+                          />
+                        ) : null}
+                        {item.kind === 'googleCalendar' ? (
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            label={t('admin.googleCalendarEventFallback')}
+                            sx={{ height: 20, fontSize: '0.7rem' }}
+                          />
+                        ) : null}
+                      </Stack>
                       <Typography
                         variant="caption"
                         color="text.secondary"
-                        sx={{ display: 'block', whiteSpace: 'pre-wrap' }}
+                        sx={{ display: 'block' }}
                       >
-                        {note}
+                        {formatViennaDateTime(item.startAt, intlLocale)}
+                        {item.durationMinutes > 0
+                          ? ` · ${formatBookedTime(item.durationMinutes)}`
+                          : ''}
                       </Typography>
+                      {note ? (
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{ display: 'block', whiteSpace: 'pre-wrap' }}
+                        >
+                          {note}
+                        </Typography>
+                      ) : null}
+                    </Box>
+                    {onSelectHistoryItem ? (
+                      <Chip
+                        size="small"
+                        color={isSelected ? 'primary' : 'default'}
+                        variant={isSelected ? 'filled' : 'outlined'}
+                        icon={isSelected ? <CheckIcon /> : undefined}
+                        label={
+                          isSelected
+                            ? t('admin.customerContextSelected')
+                            : t('admin.customerContextApplyItem')
+                        }
+                      />
+                    ) : onApplyDuration && item.durationMinutes > 0 ? (
+                      <Button
+                        size="small"
+                        disabled={currentDurationMinutes === item.durationMinutes}
+                        onClick={() => onApplyDuration(item.durationMinutes)}
+                      >
+                        {formatBookedTime(item.durationMinutes)}
+                      </Button>
                     ) : null}
-                  </Box>
-                  {onApplyDuration && item.durationMinutes > 0 ? (
-                    <Button
-                      size="small"
-                      disabled={currentDurationMinutes === item.durationMinutes}
-                      onClick={() => onApplyDuration(item.durationMinutes)}
+                  </>
+                )
+
+                if (onSelectHistoryItem) {
+                  return (
+                    <Box
+                      key={item.id}
+                      component="button"
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => onSelectHistoryItem(item)}
+                      sx={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: 1,
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        textAlign: 'left',
+                        width: '100%',
+                        p: 1.25,
+                        borderRadius: 1.5,
+                        border: '1.5px solid',
+                        borderColor: isSelected ? 'primary.main' : 'divider',
+                        bgcolor: isSelected ? brand.stone : 'background.paper',
+                        cursor: 'pointer',
+                        font: 'inherit',
+                        color: 'inherit',
+                        '&:hover': {
+                          borderColor: 'primary.main',
+                          bgcolor: brand.stone,
+                        },
+                      }}
                     >
-                      {formatBookedTime(item.durationMinutes)}
-                    </Button>
-                  ) : null}
-                </Box>
-              )
-            })}
+                      {content}
+                    </Box>
+                  )
+                }
+
+                return (
+                  <Box
+                    key={item.id}
+                    sx={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: 1,
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    {content}
+                  </Box>
+                )
+              })}
+            </Stack>
           </Stack>
         ) : null}
       </Stack>
