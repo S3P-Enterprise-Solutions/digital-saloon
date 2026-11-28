@@ -216,21 +216,34 @@ export function matchServicesForHistoryItem(
   if (availableServices.length === 0) return []
   const activeIds = new Set(availableServices.map((s) => s.id))
 
-  if (item.kind === 'reservation' && item.serviceIds && item.serviceIds.length > 0) {
-    const exactIds = item.serviceIds.filter((id) => activeIds.has(id))
-    if (exactIds.length > 0) return exactIds
-  }
-
-  const rawText = item.kind === 'reservation' ? item.serviceName : item.title
-  const normText = normalize(rawText)
-  if (!normText) return []
-
-  // 1. Direct substring match against localized service names (DE or IT).
   const matchedIds: string[] = []
   const usedIds = new Set<string>()
   const coveredCategories = new Set<ServiceCategory>()
 
+  if (item.kind === 'reservation' && item.serviceIds && item.serviceIds.length > 0) {
+    const exactIds = item.serviceIds.filter((id) => activeIds.has(id))
+    if (exactIds.length === item.serviceIds.length) {
+      return exactIds
+    }
+    for (const id of exactIds) {
+      usedIds.add(id)
+      matchedIds.push(id)
+      const svc = availableServices.find((s) => s.id === id)
+      if (svc) {
+        for (const cat of detectCategories(`${svc.nameDe} ${svc.nameIt}`)) {
+          coveredCategories.add(cat)
+        }
+      }
+    }
+  }
+
+  const rawText = item.kind === 'reservation' ? item.serviceName : item.title
+  const normText = normalize(rawText)
+  if (!normText) return matchedIds
+
+  // 1. Direct substring match against localized service names (DE or IT).
   for (const service of availableServices) {
+    if (usedIds.has(service.id)) continue
     const de = normalize(service.nameDe)
     const it = normalize(service.nameIt)
     if ((de.length >= 3 && normText.includes(de)) || (it.length >= 3 && normText.includes(it))) {

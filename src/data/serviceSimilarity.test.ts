@@ -130,4 +130,27 @@ describe('matchServicesForHistoryItem', () => {
     )
     expect(itIds).toEqual(['svc-highlights', 'svc-cut'])
   })
+
+  it('keeps active exact IDs and falls back to serviceName matching when a service was retired', () => {
+    const ids = matchServicesForHistoryItem(
+      {
+        kind: 'reservation',
+        id: 'res:2',
+        reservationId: '2',
+        startAt: '2026-09-10T09:00:00.000Z',
+        endAt: '2026-09-10T11:00:00.000Z',
+        durationMinutes: 120,
+        serviceIds: ['svc-color', 'svc-old-retired-cut'],
+        serviceName: 'Ansatzfarbe + Schnitt',
+        status: 'COMPLETED',
+        employeeName: null,
+        phone: null,
+        email: null,
+        notes: null,
+        internalNote: null,
+      },
+      catalog,
+    )
+    expect(ids).toEqual(['svc-color', 'svc-cut'])
+  })
 })
