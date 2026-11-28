@@ -75,7 +75,7 @@ export const AdminReservationDetailPage: React.FunctionComponent<
       {!isLoading && !reservation ? <Alert severity="error">{t('admin.notFound')}</Alert> : null}
 
       {reservation ? (
-        <Paper sx={{ p: 3 }}>
+        <Paper component="section" aria-label={t('admin.detailTitle')} sx={{ p: 3 }}>
           <Stack spacing={1}>
             <Chip
               size="small"

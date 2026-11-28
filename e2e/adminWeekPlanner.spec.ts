@@ -116,7 +116,9 @@ test.describe('admin week planner @smoke', () => {
     await menu.getByRole('menuitem', { name: 'Details anzeigen' }).click()
     await expect(page).toHaveURL(/\/admin\/reservations\//)
     await expect(page.getByRole('heading', { name: 'Termin-Details' })).toBeVisible()
-    await expect(page.getByText('Ausstehend')).toBeVisible()
+    await expect(
+      page.getByRole('region', { name: 'Termin-Details' }).getByText('Ausstehend'),
+    ).toBeVisible()
   })
 
   test('opens edit form from calendar quick menu and saves customer changes', async ({ page }) => {
@@ -140,8 +142,9 @@ test.describe('admin week planner @smoke', () => {
     await page.getByRole('button', { name: 'Änderungen speichern' }).click()
 
     await expect(page).toHaveURL(new RegExp(`/admin/reservations/${confirmed.id}`))
-    await expect(page.getByText(`${confirmed.firstName} ${newLastName}`)).toBeVisible()
-    await expect(page.getByText('Bestätigt')).toBeVisible()
+    const details = page.getByRole('region', { name: 'Termin-Details' })
+    await expect(details.getByText(`${confirmed.firstName} ${newLastName}`)).toBeVisible()
+    await expect(details.getByText('Bestätigt')).toBeVisible()
   })
 
   test('cancel from details requires MUI dialog confirmation', async ({ page }) => {

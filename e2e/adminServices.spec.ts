@@ -126,8 +126,9 @@ test.describe('admin services @smoke', () => {
     })
 
     await page.goto(`/admin/reservations/${booked.id}`)
-    await expect(page.getByText('Herrenhaarschnitt / Taglio uomo')).toBeVisible()
-    await expect(page.getByText('Herrenhaarschnitt neu')).toHaveCount(0)
+    const details = page.getByRole('region', { name: 'Termin-Details' })
+    await expect(details.getByText('Herrenhaarschnitt / Taglio uomo')).toBeVisible()
+    await expect(details.getByText('Herrenhaarschnitt neu')).toHaveCount(0)
   })
 
   test('deactivating a service hides it from booking but keeps old appointments', async ({
