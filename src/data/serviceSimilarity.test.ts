@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { CustomerHistoryItem } from './customersApi'
-import { rankCustomerHistoryByService } from './serviceSimilarity'
+import { matchServicesForHistoryItem, rankCustomerHistoryByService } from './serviceSimilarity'
 
 describe('rankCustomerHistoryByService', () => {
   const history: CustomerHistoryItem[] = [
@@ -65,5 +65,69 @@ describe('rankCustomerHistoryByService', () => {
     const result = rankCustomerHistoryByService(history, [])
     expect(result.recommendedMatch).toBeNull()
     expect(result.items.map((entry) => entry.item.id)).toEqual(['res:1', 'gcal:1'])
+  })
+})
+
+describe('matchServicesForHistoryItem', () => {
+  const catalog = [
+    { id: 'svc-balayage', nameDe: 'Balayage', nameIt: 'Balayage' },
+    { id: 'svc-color', nameDe: 'Ansatzfarbe', nameIt: 'Colore ricrescita' },
+    { id: 'svc-cut', nameDe: 'Damenschnitt', nameIt: 'Taglio donna' },
+    { id: 'svc-highlights', nameDe: 'Strähnen', nameIt: 'Colpi di sole' },
+  ]
+
+  it('uses exact serviceIds for past SalonFlow reservations when active', () => {
+    const ids = matchServicesForHistoryItem(
+      {
+        kind: 'reservation',
+        id: 'res:1',
+        reservationId: '1',
+        startAt: '2026-09-10T09:00:00.000Z',
+        endAt: '2026-09-10T11:00:00.000Z',
+        durationMinutes: 120,
+        serviceIds: ['svc-color', 'svc-cut'],
+        serviceName: 'Ansatzfarbe + Damenschnitt',
+        status: 'COMPLETED',
+        employeeName: null,
+        phone: null,
+        email: null,
+        notes: null,
+        internalNote: null,
+      },
+      catalog,
+    )
+    expect(ids).toEqual(['svc-color', 'svc-cut'])
+  })
+
+  it('matches multiple services from messy Google Calendar titles (DE & IT)', () => {
+    const deIds = matchServicesForHistoryItem(
+      {
+        kind: 'googleCalendar',
+        id: 'gcal:1',
+        startAt: '2026-07-05T08:00:00.000Z',
+        endAt: '2026-07-05T10:15:00.000Z',
+        durationMinutes: 135,
+        title: 'Anna Gruber - Färben + Schnitt',
+        description: 'Standardformel 6.0/6.3',
+        employeeId: null,
+      },
+      catalog,
+    )
+    expect(deIds).toEqual(['svc-color', 'svc-cut'])
+
+    const itIds = matchServicesForHistoryItem(
+      {
+        kind: 'googleCalendar',
+        id: 'gcal:2',
+        startAt: '2026-06-12T09:30:00.000Z',
+        endAt: '2026-06-12T12:15:00.000Z',
+        durationMinutes: 165,
+        title: 'Bianchi Giulia (Colpi di sole + Taglio)',
+        description: null,
+        employeeId: null,
+      },
+      catalog,
+    )
+    expect(itIds).toEqual(['svc-highlights', 'svc-cut'])
   })
 })

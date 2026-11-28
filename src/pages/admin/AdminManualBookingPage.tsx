@@ -19,13 +19,14 @@ import { BookingMonthCalendar } from '../../components/BookingMonthCalendar'
 import { CustomerHistoryCard } from '../../components/CustomerHistoryCard'
 import type { AvailableSlotDto } from '../../data/bookingApi'
 import { slotsByDate, viennaTodayYmd } from '../../data/bookingCalendar'
-import type { CustomerContextResponse } from '../../data/customersApi'
+import type { CustomerContextResponse, CustomerHistoryItem } from '../../data/customersApi'
 import { formatViennaTime } from '../../data/dateFormat'
 import type { EmployeeWithId } from '../../data/employees'
 import { arePricesVisible } from '../../data/salonConfig'
 import type { Customer } from '../../data/schemas'
 import { formatServicePriceRange, localizedServiceName } from '../../data/serviceForm'
 import type { ServiceWithId } from '../../data/services'
+import { matchServicesForHistoryItem } from '../../data/serviceSimilarity'
 import { formatBookedTime } from '../../data/weekPlanner'
 import { useLocale } from '../../i18n'
 import { brand } from '../../theme'
@@ -74,6 +75,7 @@ export type AdminManualBookingPageProps = {
   submitError: string | null
   onBackClick: () => void
   onToggleService: (serviceId: string) => void
+  onSetServices?: (serviceIds: string[]) => void
   onMonthAnchorChange: (anchorYmd: string) => void
   onDateChange: (dateYmd: string) => void
   onSubmit: (input: {
@@ -117,6 +119,7 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
   submitError,
   onBackClick,
   onToggleService,
+  onSetServices,
   onMonthAnchorChange,
   onDateChange,
   onSubmit,
@@ -131,6 +134,7 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
   const [email, setEmail] = useState(initialCustomer?.email ?? '')
   const [internalNote, setInternalNote] = useState(initialCustomer?.internalNote ?? '')
   const [pickedStartAt, setStartAt] = useState<string | null>(null)
+  const [selectedHistoryItemId, setSelectedHistoryItemId] = useState<string | null>(null)
   const preferredMatchStartAt =
     slots?.find((slot) => formatViennaTime(slot.startAt, 'de-AT') === preferredTime)?.startAt ??
     null
@@ -182,6 +186,35 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
     () => (selectedServiceIds.length > 0 ? new Set(slotsByDate(monthSlots ?? []).keys()) : null),
     [selectedServiceIds, monthSlots],
   )
+
+  const handleSelectHistoryItem = (item: CustomerHistoryItem) => {
+    setSelectedHistoryItemId(item.id)
+    setStartAt(null)
+
+    const matchedServiceIds = matchServicesForHistoryItem(item, services ?? [])
+    if (matchedServiceIds.length > 0 && onSetServices) {
+      onSetServices(matchedServiceIds)
+    }
+
+    if (item.durationMinutes > 0 && onDurationOverrideChange) {
+      onDurationOverrideChange(item.durationMinutes)
+    }
+
+    const itemNote =
+      item.kind === 'reservation' ? item.internalNote || item.notes || '' : item.description || ''
+    if (itemNote.trim()) {
+      setInternalNote(itemNote.trim())
+    }
+
+    if (item.kind === 'reservation') {
+      if (!phone.trim() && item.phone) setPhone(item.phone)
+      if (!email.trim() && item.email) setEmail(item.email)
+    }
+    if (customerContext?.customer) {
+      if (!phone.trim() && customerContext.customer.phone) setPhone(customerContext.customer.phone)
+      if (!email.trim() && customerContext.customer.email) setEmail(customerContext.customer.email)
+    }
+  }
 
   return (
     <Stack spacing={3}>
@@ -242,6 +275,7 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
             loading={customerContextLoading}
             selectedServiceNames={selectedServiceNames}
             currentDurationMinutes={effectiveDurationMinutes}
+            selectedHistoryItemId={selectedHistoryItemId}
             onApplyDuration={
               onDurationOverrideChange
                 ? (minutes) => {
@@ -250,6 +284,7 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
                   }
                 : undefined
             }
+            onSelectHistoryItem={handleSelectHistoryItem}
             onOpenCustomer={onOpenCustomer}
           />
 

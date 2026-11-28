@@ -606,6 +606,9 @@ export type Messages = {
   'admin.customerContextRecommendation': string
   'admin.customerContextApplyDuration': string
   'admin.customerContextSimilarBadge': string
+  'admin.customerContextSelectHint': string
+  'admin.customerContextApplyItem': string
+  'admin.customerContextSelected': string
   'admin.customerAutocompleteLabel': string
   'admin.customerAutocompletePlaceholder': string
   'admin.durationOverrideLabel': string
@@ -1336,6 +1339,10 @@ export const de: Messages = {
     'Letzter ähnlicher Termin ({service}, {date}) dauerte {duration}.',
   'admin.customerContextApplyDuration': '{duration} übernehmen',
   'admin.customerContextSimilarBadge': 'Ähnliche Leistung',
+  'admin.customerContextSelectHint':
+    'Termin anklicken, um Leistungen, Dauer, Notizen und Kontaktdaten zu übernehmen.',
+  'admin.customerContextApplyItem': 'Übernehmen',
+  'admin.customerContextSelected': 'Übernommen',
   'admin.customerAutocompleteLabel': 'Stammkunde suchen (optional)',
   'admin.customerAutocompletePlaceholder': 'Name, E-Mail oder Telefon eingeben…',
   'admin.durationOverrideLabel': 'Individuelle Dauer (Min.)',
@@ -2056,6 +2063,10 @@ export const it: Messages = {
     'Ultimo appuntamento simile ({service}, {date}): durata {duration}.',
   'admin.customerContextApplyDuration': 'Applica {duration}',
   'admin.customerContextSimilarBadge': 'Servizio simile',
+  'admin.customerContextSelectHint':
+    'Clicca su un appuntamento per compilare servizi, durata, note e contatti.',
+  'admin.customerContextApplyItem': 'Applica',
+  'admin.customerContextSelected': 'Applicato',
   'admin.customerAutocompleteLabel': 'Cerca cliente abituale (opzionale)',
   'admin.customerAutocompletePlaceholder': 'Inserisci nome, e-mail o telefono…',
   'admin.durationOverrideLabel': 'Durata personalizzata (min)',
