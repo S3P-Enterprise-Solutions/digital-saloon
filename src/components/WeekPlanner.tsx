@@ -128,6 +128,9 @@ const PlannerBlockedBlock: React.FunctionComponent<{
       style={{
         top: (clampedStart - gridStartMinute) * pixelsPerMinute + 1,
         height,
+        flexDirection: height < compactEntryHeight ? 'row' : 'column',
+        alignItems: height < compactEntryHeight ? 'center' : 'flex-start',
+        gap: height < compactEntryHeight ? 6 : 1,
       }}
       onClick={() => {
         onSelect?.(entry.block)
