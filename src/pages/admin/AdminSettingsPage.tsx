@@ -88,7 +88,7 @@ export type AdminSettingsPageProps = {
     error: string | null
     deletingUid: string | null
     deleteError: string | null
-    onDelete: (uid: string) => void
+    onDelete: (uid: string) => Promise<void>
   }
   onCreateFirstAdmin?: (input: NewAccountInput) => Promise<void>
   onCreateEmployee?: (input: EmployeeAccountInput) => Promise<void>
@@ -1000,7 +1000,9 @@ export const AdminSettingsPage: React.FunctionComponent<AdminSettingsPageProps> 
                               ? t('admin.accountRoleAdmin')
                               : account.role === 'employee'
                                 ? t('admin.accountRoleEmployee')
-                                : t('admin.accountRoleUser')
+                                : account.role === 'user'
+                                  ? t('admin.accountRoleUser')
+                                  : t('admin.accountRoleUnknown')
                         }
                       />
                     </Stack>
@@ -1037,15 +1039,23 @@ export const AdminSettingsPage: React.FunctionComponent<AdminSettingsPageProps> 
               {t('admin.accountsDeleteConfirmTitle')}
             </DialogTitle>
             <DialogContent>
-              <DialogContentText>
-                {t('admin.accountsDeleteConfirmBody', {
-                  account:
-                    accountToDelete?.email ||
-                    accountToDelete?.displayName ||
-                    accountToDelete?.uid ||
-                    '',
-                })}
-              </DialogContentText>
+              <Stack spacing={1.5}>
+                <DialogContentText>
+                  {t('admin.accountsDeleteConfirmBody', {
+                    account:
+                      accountToDelete?.email ||
+                      accountToDelete?.displayName ||
+                      accountToDelete?.uid ||
+                      '',
+                  })}
+                </DialogContentText>
+                {accountToDelete?.isPrimaryAdmin ? (
+                  <Alert severity="warning">{t('admin.accountsDeletePrimaryAdminWarning')}</Alert>
+                ) : null}
+                {userAccounts.deleteError ? (
+                  <Alert severity="error">{userAccounts.deleteError}</Alert>
+                ) : null}
+              </Stack>
             </DialogContent>
             <DialogActions sx={{ px: 3, pb: 2 }}>
               <Button
@@ -1059,13 +1069,18 @@ export const AdminSettingsPage: React.FunctionComponent<AdminSettingsPageProps> 
                 variant="contained"
                 disabled={userAccounts.deletingUid !== null}
                 onClick={() => {
-                  if (accountToDelete) {
-                    userAccounts.onDelete(accountToDelete.uid)
-                    setAccountToDelete(null)
-                  }
+                  if (!accountToDelete) return
+                  void userAccounts
+                    .onDelete(accountToDelete.uid)
+                    .then(() => {
+                      setAccountToDelete(null)
+                    })
+                    .catch(() => undefined)
                 }}
               >
-                {t('admin.accountsDelete')}
+                {userAccounts.deletingUid !== null
+                  ? t('admin.accountsDeleting')
+                  : t('admin.accountsDelete')}
               </Button>
             </DialogActions>
           </Dialog>

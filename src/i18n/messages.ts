@@ -619,10 +619,12 @@ export type Messages = {
   'admin.accountsDeleting': string
   'admin.accountsDeleteConfirmTitle': string
   'admin.accountsDeleteConfirmBody': string
+  'admin.accountsDeletePrimaryAdminWarning': string
   'admin.accountRolePrimaryAdmin': string
   'admin.accountRoleAdmin': string
   'admin.accountRoleEmployee': string
   'admin.accountRoleUser': string
+  'admin.accountRoleUnknown': string
   'admin.googleCalendarDisconnect': string
   'book.employeeTitle': string
   'book.employeeAny': string
@@ -1364,10 +1366,13 @@ export const de: Messages = {
   'admin.accountsDeleteConfirmTitle': 'Konto dauerhaft löschen?',
   'admin.accountsDeleteConfirmBody':
     'Das Konto „{account}“ wird aus Firebase Auth und Firestore entfernt. Diese Aktion kann nicht rückgängig gemacht werden.',
+  'admin.accountsDeletePrimaryAdminWarning':
+    'Hinweis: Dies ist der Haupt-Admin. Nach dem Löschen muss über „Ersten Salon-Admin anlegen“ ein neuer Haupt-Admin erstellt werden.',
   'admin.accountRolePrimaryAdmin': 'Haupt-Admin',
   'admin.accountRoleAdmin': 'Admin',
   'admin.accountRoleEmployee': 'Mitarbeiter*in',
   'admin.accountRoleUser': 'Benutzer',
+  'admin.accountRoleUnknown': 'Unbekannt',
   'admin.googleCalendarDisconnect': 'Trennen',
   'book.employeeTitle': 'Stylist*in auswählen',
   'book.employeeAny': 'Beliebig (nächster freier Termin)',
@@ -2099,10 +2104,13 @@ export const it: Messages = {
   'admin.accountsDeleteConfirmTitle': 'Eliminare definitivamente l’account?',
   'admin.accountsDeleteConfirmBody':
     'L’account "{account}" verrà rimosso da Firebase Auth e Firestore. Questa azione non può essere annullata.',
+  'admin.accountsDeletePrimaryAdminWarning':
+    'Attenzione: questo è l’admin principale. Dopo l’eliminazione sarà necessario creare un nuovo admin principale.',
   'admin.accountRolePrimaryAdmin': 'Admin principale',
   'admin.accountRoleAdmin': 'Admin',
   'admin.accountRoleEmployee': 'Collaboratore',
   'admin.accountRoleUser': 'Utente',
+  'admin.accountRoleUnknown': 'Sconosciuto',
   'admin.googleCalendarDisconnect': 'Scollega',
   'book.employeeTitle': 'Scegli stilista',
   'book.employeeAny': 'Qualsiasi (primo orario disponibile)',

@@ -1077,8 +1077,8 @@ export const adminSettingsRoute = createRoute({
                   ? (deleteUserAccountMutation.variables ?? null)
                   : null,
                 deleteError: errorText(deleteUserAccountMutation.error),
-                onDelete: (uid) => {
-                  deleteUserAccountMutation.mutate(uid)
+                onDelete: async (uid) => {
+                  await deleteUserAccountMutation.mutateAsync(uid)
                 },
               }
             : undefined

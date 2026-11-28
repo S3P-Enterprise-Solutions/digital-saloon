@@ -312,12 +312,43 @@ export function validateDeleteUserAccountUid(data: unknown, operatorUid: string)
   return uid
 }
 
+function authErrorCodeOf(error: unknown): string {
+  return typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { code?: unknown }).code)
+    : ''
+}
+
+async function listAllAuthUsers(): Promise<
+  Array<{
+    uid: string
+    email?: string
+    displayName?: string
+    customClaims?: Record<string, unknown>
+    metadata: { creationTime?: string }
+  }>
+> {
+  const all: Array<{
+    uid: string
+    email?: string
+    displayName?: string
+    customClaims?: Record<string, unknown>
+    metadata: { creationTime?: string }
+  }> = []
+  let pageToken: string | undefined
+  do {
+    const page = await getAuth().listUsers(1000, pageToken)
+    all.push(...page.users)
+    pageToken = page.pageToken
+  } while (pageToken)
+  return all
+}
+
 export const listAllUserAccounts = onCall({ region: functionsRegion }, async (request) => {
   const operatorUid = await assertOperator(request)
   const db = getFirestore()
-  const [usersSnap, authList] = await Promise.all([
+  const [usersSnap, authUsers] = await Promise.all([
     db.collection('users').get(),
-    getAuth().listUsers(200),
+    listAllAuthUsers(),
   ])
 
   const byUid = new Map<string, ManagedUserAccount>()
@@ -336,7 +367,7 @@ export const listAllUserAccounts = onCall({ region: functionsRegion }, async (re
     })
   }
 
-  for (const authUser of authList.users) {
+  for (const authUser of authUsers) {
     if (authUser.uid === operatorUid) continue
     if (authUser.customClaims?.operator === true) continue
     if (!byUid.has(authUser.uid)) {
@@ -361,15 +392,31 @@ export const deleteUserAccount = onCall({ region: functionsRegion }, async (requ
   const operatorUid = await assertOperator(request)
   const targetUid = validateDeleteUserAccountUid(request.data, operatorUid)
 
-  // Refuse deleting another operator account.
+  // Fail closed: only allow skipping the operator claim check when Auth confirms user-not-found.
+  let authUserExists = false
   try {
     const targetAuth = await getAuth().getUser(targetUid)
+    authUserExists = true
     if (targetAuth.customClaims?.operator === true) {
       throw new HttpsError('failed-precondition', 'Cannot delete an operator account.')
     }
   } catch (error: unknown) {
     if (error instanceof HttpsError) throw error
-    // Ignore auth/user-not-found so orphaned Firestore user docs can still be cleaned up.
+    if (authErrorCodeOf(error) !== 'auth/user-not-found') {
+      throw error
+    }
+  }
+
+  // Delete from Firebase Auth BEFORE removing Firestore docs so a transient Auth failure
+  // never leaves a signed-in user with deleted Firestore profile data.
+  if (authUserExists) {
+    try {
+      await getAuth().deleteUser(targetUid)
+    } catch (error: unknown) {
+      if (authErrorCodeOf(error) !== 'auth/user-not-found') {
+        throw error
+      }
+    }
   }
 
   const db = getFirestore()
@@ -403,18 +450,6 @@ export const deleteUserAccount = onCall({ region: functionsRegion }, async (requ
     batch.delete(lockRef)
   }
   await batch.commit()
-
-  try {
-    await getAuth().deleteUser(targetUid)
-  } catch (error: unknown) {
-    const code =
-      typeof error === 'object' && error !== null && 'code' in error
-        ? String((error as { code?: unknown }).code)
-        : ''
-    if (code !== 'auth/user-not-found') {
-      throw error
-    }
-  }
 
   return { ok: true as const, uid: targetUid }
 })
