@@ -133,6 +133,7 @@ export const Entry = styled('button')(({ theme }) => ({
     fontSize: '0.6875rem',
     fontVariantNumeric: 'tabular-nums',
     opacity: 0.8,
+    flexShrink: 0,
   },
   '& .entry-name': {
     fontSize: '0.8125rem',
@@ -214,6 +215,7 @@ export const BlockedEntry = styled('button')(({ theme }) => ({
     fontSize: '0.6875rem',
     fontVariantNumeric: 'tabular-nums',
     opacity: 0.8,
+    flexShrink: 0,
   },
   '& .entry-name': {
     fontSize: '0.75rem',
