@@ -22,10 +22,11 @@ test.describe('admin @smoke', () => {
     await page.getByRole('menuitem', { name: 'Details anzeigen' }).click()
     await expect(page).toHaveURL(/\/admin\/reservations\//)
     await expect(page.getByRole('heading', { name: 'Termin-Details' })).toBeVisible()
-    await expect(page.getByText('Ausstehend')).toBeVisible()
+    const details = page.getByRole('region', { name: 'Termin-Details' })
+    await expect(details.getByText('Ausstehend')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Bestätigen' }).click()
-    await expect(page.getByText('Bestätigt')).toBeVisible({ timeout: 15_000 })
+    await details.getByRole('button', { name: 'Bestätigen' }).click()
+    await expect(details.getByText('Bestätigt')).toBeVisible({ timeout: 15_000 })
   })
 
   test('admin can create a manual reservation', async ({ page }) => {
@@ -66,7 +67,8 @@ test.describe('admin @smoke', () => {
     await page.getByRole('button', { name: 'Termin anlegen' }).click()
 
     await expect(page).toHaveURL(/\/admin\/reservations\//)
-    await expect(page.getByText('Telefon Kunde').first()).toBeVisible()
-    await expect(page.getByText('Bestätigt').first()).toBeVisible()
+    const details = page.getByRole('region', { name: 'Termin-Details' })
+    await expect(details.getByText('Telefon Kunde')).toBeVisible()
+    await expect(details.getByText('Bestätigt')).toBeVisible()
   })
 })
