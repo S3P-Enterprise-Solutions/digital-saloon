@@ -15,6 +15,15 @@ export type StaffOverview = {
   staff: StaffMember[]
 }
 
+export type ManagedUserAccount = {
+  uid: string
+  email: string
+  displayName: string
+  role: 'admin' | 'employee' | 'user' | 'unknown'
+  isPrimaryAdmin: boolean
+  createdAt: string
+}
+
 export type NewAccountInput = {
   email: string
   password: string
@@ -70,5 +79,23 @@ export async function createEmployeeAccount(input: EmployeeAccountInput): Promis
     'createEmployeeAccount',
   )
   const result = await fn(input)
+  return result.data
+}
+
+export async function listAllUserAccounts(): Promise<ManagedUserAccount[]> {
+  const fn = httpsCallable<undefined, { accounts: ManagedUserAccount[] }>(
+    firebaseFunctions,
+    'listAllUserAccounts',
+  )
+  const result = await fn(undefined)
+  return result.data.accounts
+}
+
+export async function deleteUserAccount(uid: string): Promise<{ ok: true; uid: string }> {
+  const fn = httpsCallable<{ uid: string }, { ok: true; uid: string }>(
+    firebaseFunctions,
+    'deleteUserAccount',
+  )
+  const result = await fn({ uid })
   return result.data
 }

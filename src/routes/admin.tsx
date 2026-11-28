@@ -39,7 +39,9 @@ import { useEmployeeDayExceptions } from '../hooks/useEmployeeDayExceptions'
 import { useEmployeeWorkingHours } from '../hooks/useEmployeeWorkingHours'
 import { useSaveEmployeeWeeklyWorkingHours } from '../hooks/useSaveEmployeeWeeklyWorkingHours'
 import { useSoftRemoveEmployee } from '../hooks/useSoftRemoveEmployee'
+import { useDeleteUserAccount } from '../hooks/useDeleteUserAccount'
 import { useUpdateEmployeeProfile } from '../hooks/useUpdateEmployeeProfile'
+import { useUserAccounts } from '../hooks/useUserAccounts'
 import { useGoogleCalendarActions, useGoogleCalendarStatus } from '../hooks/useGoogleCalendar'
 import { useSetBlockedSlotPrivacy } from '../hooks/useSetBlockedSlotPrivacy'
 import { useClosures } from '../hooks/useClosures'
@@ -967,6 +969,8 @@ export const adminSettingsRoute = createRoute({
     const demoStatus = useDemoModeStatus(isOperator)
     const setDemoMode = useSetDemoMode()
     const staffOverview = useStaffOverview(isOperator || isPrimaryAdmin)
+    const userAccounts = useUserAccounts(isOperator)
+    const deleteUserAccountMutation = useDeleteUserAccount()
     const createFirstAdmin = useCreateFirstSalonAdmin()
     const createEmployee = useCreateEmployeeAccount()
     const employeeManagementEnabled = isEmployeeManagementEnabled()
@@ -1063,6 +1067,22 @@ export const adminSettingsRoute = createRoute({
           },
         }}
         staffOverview={staffOverview.data}
+        userAccounts={
+          isOperator
+            ? {
+                accounts: userAccounts.data,
+                loading: userAccounts.isLoading,
+                error: errorText(userAccounts.error),
+                deletingUid: deleteUserAccountMutation.isPending
+                  ? (deleteUserAccountMutation.variables ?? null)
+                  : null,
+                deleteError: errorText(deleteUserAccountMutation.error),
+                onDelete: (uid) => {
+                  deleteUserAccountMutation.mutate(uid)
+                },
+              }
+            : undefined
+        }
         onCreateFirstAdmin={async (input) => {
           await createFirstAdmin.mutateAsync(input)
         }}

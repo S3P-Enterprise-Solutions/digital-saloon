@@ -22,6 +22,7 @@ export const queryRootVisibility = {
   userProfile: 'private',
   demoMode: 'private',
   staffOverview: 'private',
+  userAccounts: 'private',
   employeeWorkingHours: 'private',
   employeeDayExceptions: 'private',
   myEmployeeReservations: 'private',

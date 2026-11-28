@@ -610,6 +610,19 @@ export type Messages = {
   'admin.customerAutocompletePlaceholder': string
   'admin.durationOverrideLabel': string
   'admin.durationOverrideReset': string
+  'admin.phoneOptional': string
+  'admin.totalDurationFormatted': string
+  'admin.accountsTitle': string
+  'admin.accountsHint': string
+  'admin.accountsEmpty': string
+  'admin.accountsDelete': string
+  'admin.accountsDeleting': string
+  'admin.accountsDeleteConfirmTitle': string
+  'admin.accountsDeleteConfirmBody': string
+  'admin.accountRolePrimaryAdmin': string
+  'admin.accountRoleAdmin': string
+  'admin.accountRoleEmployee': string
+  'admin.accountRoleUser': string
   'admin.googleCalendarDisconnect': string
   'book.employeeTitle': string
   'book.employeeAny': string
@@ -1340,6 +1353,21 @@ export const de: Messages = {
   'admin.customerAutocompletePlaceholder': 'Name, E-Mail oder Telefon eingeben…',
   'admin.durationOverrideLabel': 'Individuelle Dauer (Min.)',
   'admin.durationOverrideReset': 'Standard ({duration})',
+  'admin.phoneOptional': 'Telefon (optional)',
+  'admin.totalDurationFormatted': 'Gesamtdauer: {duration}',
+  'admin.accountsTitle': 'Konten verwalten (Superadmin)',
+  'admin.accountsHint':
+    'Alle registrierten Admin-, Mitarbeiter- und Testkonten einsehen und dauerhaft löschen.',
+  'admin.accountsEmpty': 'Keine weiteren Konten vorhanden.',
+  'admin.accountsDelete': 'Löschen',
+  'admin.accountsDeleting': 'Wird gelöscht…',
+  'admin.accountsDeleteConfirmTitle': 'Konto dauerhaft löschen?',
+  'admin.accountsDeleteConfirmBody':
+    'Das Konto „{account}“ wird aus Firebase Auth und Firestore entfernt. Diese Aktion kann nicht rückgängig gemacht werden.',
+  'admin.accountRolePrimaryAdmin': 'Haupt-Admin',
+  'admin.accountRoleAdmin': 'Admin',
+  'admin.accountRoleEmployee': 'Mitarbeiter*in',
+  'admin.accountRoleUser': 'Benutzer',
   'admin.googleCalendarDisconnect': 'Trennen',
   'book.employeeTitle': 'Stylist*in auswählen',
   'book.employeeAny': 'Beliebig (nächster freier Termin)',
@@ -2060,6 +2088,21 @@ export const it: Messages = {
   'admin.customerAutocompletePlaceholder': 'Inserisci nome, e-mail o telefono…',
   'admin.durationOverrideLabel': 'Durata personalizzata (min)',
   'admin.durationOverrideReset': 'Predefinita ({duration})',
+  'admin.phoneOptional': 'Telefono (opzionale)',
+  'admin.totalDurationFormatted': 'Durata totale: {duration}',
+  'admin.accountsTitle': 'Gestione account (Superadmin)',
+  'admin.accountsHint':
+    'Visualizza ed elimina definitivamente tutti gli account admin, collaboratori e di test.',
+  'admin.accountsEmpty': 'Nessun altro account presente.',
+  'admin.accountsDelete': 'Elimina',
+  'admin.accountsDeleting': 'Eliminazione…',
+  'admin.accountsDeleteConfirmTitle': 'Eliminare definitivamente l’account?',
+  'admin.accountsDeleteConfirmBody':
+    'L’account "{account}" verrà rimosso da Firebase Auth e Firestore. Questa azione non può essere annullata.',
+  'admin.accountRolePrimaryAdmin': 'Admin principale',
+  'admin.accountRoleAdmin': 'Admin',
+  'admin.accountRoleEmployee': 'Collaboratore',
+  'admin.accountRoleUser': 'Utente',
   'admin.googleCalendarDisconnect': 'Scollega',
   'book.employeeTitle': 'Scegli stilista',
   'book.employeeAny': 'Qualsiasi (primo orario disponibile)',

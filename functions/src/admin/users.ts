@@ -288,3 +288,133 @@ export const createEmployeeAccount = onCall({ region: functionsRegion }, async (
 
   return { uid, email, displayName, firstName, lastName, role: 'employee' as const, createdAt }
 })
+
+export type ManagedUserAccount = {
+  uid: string
+  email: string
+  displayName: string
+  role: 'admin' | 'employee' | 'user' | 'unknown'
+  isPrimaryAdmin: boolean
+  createdAt: string
+}
+
+export function validateDeleteUserAccountUid(data: unknown, operatorUid: string): string {
+  if (!isObject(data) || typeof data.uid !== 'string') {
+    throw new HttpsError('invalid-argument', 'uid is required.')
+  }
+  const uid = data.uid.trim()
+  if (!uid) {
+    throw new HttpsError('invalid-argument', 'uid is required.')
+  }
+  if (uid === operatorUid) {
+    throw new HttpsError('failed-precondition', 'Cannot delete your own operator account.')
+  }
+  return uid
+}
+
+export const listAllUserAccounts = onCall({ region: functionsRegion }, async (request) => {
+  const operatorUid = await assertOperator(request)
+  const db = getFirestore()
+  const [usersSnap, authList] = await Promise.all([
+    db.collection('users').get(),
+    getAuth().listUsers(200),
+  ])
+
+  const byUid = new Map<string, ManagedUserAccount>()
+  for (const docSnap of usersSnap.docs) {
+    if (docSnap.id === operatorUid) continue
+    const d = docSnap.data()
+    const role =
+      d.role === 'admin' || d.role === 'employee' || d.role === 'user' ? d.role : 'unknown'
+    byUid.set(docSnap.id, {
+      uid: docSnap.id,
+      email: String(d.email ?? ''),
+      displayName: String(d.displayName ?? ''),
+      role,
+      isPrimaryAdmin: d.isPrimaryAdmin === true,
+      createdAt: String(d.createdAt ?? ''),
+    })
+  }
+
+  for (const authUser of authList.users) {
+    if (authUser.uid === operatorUid) continue
+    if (authUser.customClaims?.operator === true) continue
+    if (!byUid.has(authUser.uid)) {
+      byUid.set(authUser.uid, {
+        uid: authUser.uid,
+        email: authUser.email ?? '',
+        displayName: authUser.displayName ?? '',
+        role: 'unknown',
+        isPrimaryAdmin: false,
+        createdAt: authUser.metadata.creationTime ?? '',
+      })
+    }
+  }
+
+  const accounts = Array.from(byUid.values()).sort((a, b) =>
+    (a.email || a.displayName).localeCompare(b.email || b.displayName),
+  )
+  return { accounts }
+})
+
+export const deleteUserAccount = onCall({ region: functionsRegion }, async (request) => {
+  const operatorUid = await assertOperator(request)
+  const targetUid = validateDeleteUserAccountUid(request.data, operatorUid)
+
+  // Refuse deleting another operator account.
+  try {
+    const targetAuth = await getAuth().getUser(targetUid)
+    if (targetAuth.customClaims?.operator === true) {
+      throw new HttpsError('failed-precondition', 'Cannot delete an operator account.')
+    }
+  } catch (error: unknown) {
+    if (error instanceof HttpsError) throw error
+    // Ignore auth/user-not-found so orphaned Firestore user docs can still be cleaned up.
+  }
+
+  const db = getFirestore()
+  const salonId = getSalonId()
+  const userRef = db.collection('users').doc(targetUid)
+  const employeeRef = db.collection('salons').doc(salonId).collection('employees').doc(targetUid)
+  const lockRef = db.collection('system').doc('primaryAdmin')
+  const gcalIntegrationRef = db
+    .collection('salons')
+    .doc(salonId)
+    .collection('integrations')
+    .doc(`googleCalendar_${targetUid}`)
+
+  const [userSnap, lockSnap, workingHoursSnap, exceptionsSnap] = await Promise.all([
+    userRef.get(),
+    lockRef.get(),
+    employeeRef.collection('workingHours').get(),
+    employeeRef.collection('dayExceptions').get(),
+  ])
+
+  const batch = db.batch()
+  batch.delete(userRef)
+  batch.delete(employeeRef)
+  batch.delete(gcalIntegrationRef)
+  for (const doc of workingHoursSnap.docs) batch.delete(doc.ref)
+  for (const doc of exceptionsSnap.docs) batch.delete(doc.ref)
+  if (
+    (lockSnap.exists && lockSnap.data()?.uid === targetUid) ||
+    userSnap.data()?.isPrimaryAdmin === true
+  ) {
+    batch.delete(lockRef)
+  }
+  await batch.commit()
+
+  try {
+    await getAuth().deleteUser(targetUid)
+  } catch (error: unknown) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: unknown }).code)
+        : ''
+    if (code !== 'auth/user-not-found') {
+      throw error
+    }
+  }
+
+  return { ok: true as const, uid: targetUid }
+})

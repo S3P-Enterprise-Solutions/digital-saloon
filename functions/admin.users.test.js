@@ -6,6 +6,7 @@ import {
   buildEmployeeSalonDocument,
   buildEmployeeUserDocument,
   buildStaffOverviewResponse,
+  validateDeleteUserAccountUid,
   validateEmployeeAccountInput,
 } from './lib/admin/users.js'
 
@@ -160,4 +161,11 @@ test('admin role fixture stays admin when building employee docs separately', ()
   })
   assert.equal(adminFixture.role, 'admin')
   assert.equal(employeeUser.role, 'employee')
+})
+
+test('validateDeleteUserAccountUid accepts other uids and rejects self or empty uid', () => {
+  assert.equal(validateDeleteUserAccountUid({ uid: ' target-123 ' }, 'op-1'), 'target-123')
+  assert.throws(() => validateDeleteUserAccountUid({ uid: 'op-1' }, 'op-1'))
+  assert.throws(() => validateDeleteUserAccountUid({ uid: '   ' }, 'op-1'))
+  assert.throws(() => validateDeleteUserAccountUid({}, 'op-1'))
 })
