@@ -1,7 +1,9 @@
 import type * as React from 'react'
-import { Box, Button, CircularProgress, Container, Link, Typography } from '@mui/material'
+import { Box, Button, Container, Link, Typography } from '@mui/material'
 
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
+
+import { OpeningHoursSkeleton, ServicesRowsSkeleton } from '../../components/LoadingSkeletons'
 
 import { parseYmd, viennaTodayYmd } from '../../data/bookingCalendar'
 import { isSectionVisible, resolveGalleryImages } from '../../data/homepageConfig'
@@ -141,9 +143,7 @@ export const HomePage: React.FunctionComponent<HomePageProps> = ({
               </Typography>
             </Box>
             <Box>
-              {servicesLoading ? (
-                <CircularProgress aria-label={t('book.servicesLoading')} size={28} />
-              ) : null}
+              {servicesLoading ? <ServicesRowsSkeleton label={t('book.servicesLoading')} /> : null}
               {servicesError ? <Typography>{t('home.servicesError')}</Typography> : null}
               {!servicesLoading && !servicesError && sortedServices.length === 0 ? (
                 <Typography>{t('home.servicesEmpty')}</Typography>
@@ -268,6 +268,7 @@ export const HomePage: React.FunctionComponent<HomePageProps> = ({
                     src={item.src}
                     alt={alt}
                     loading="lazy"
+                    decoding="async"
                     sx={{
                       width: '100%',
                       height: '100%',
@@ -318,6 +319,7 @@ export const HomePage: React.FunctionComponent<HomePageProps> = ({
                   src={section.imageUrl}
                   alt={title}
                   loading="lazy"
+                  decoding="async"
                   sx={{
                     width: '100%',
                     maxHeight: 380,
@@ -346,7 +348,7 @@ export const HomePage: React.FunctionComponent<HomePageProps> = ({
               <Typography variant="h2" sx={{ mb: 2.5 }}>
                 {t('home.hoursTitle')}
               </Typography>
-              {openingHoursLoading ? <CircularProgress size={28} /> : null}
+              {openingHoursLoading ? <OpeningHoursSkeleton label={t('home.hoursTitle')} /> : null}
               {openingHoursError ? <Typography>{t('home.hoursError')}</Typography> : null}
               {openingHours ? (
                 <HoursList>

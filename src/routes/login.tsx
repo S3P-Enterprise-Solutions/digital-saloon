@@ -1,4 +1,5 @@
 import type * as React from 'react'
+import { lazy } from 'react'
 import { createRoute, useNavigate } from '@tanstack/react-router'
 import * as v from 'valibot'
 
@@ -6,8 +7,10 @@ import { optionalSearchParam } from '../data/schemas'
 import { fetchUserProfile } from '../data/userProfile'
 import { staffLoginDestination } from '../data/staffLoginRedirect'
 import { firebaseAuth, usesEmulators } from '../firebase'
-import { LoginPage, type LoginCredentials } from '../pages/LoginPage'
+import type { LoginCredentials } from '../pages/LoginPage'
 import { rootRoute } from './root'
+
+const LoginPage = lazy(() => import('../pages/LoginPage').then((m) => ({ default: m.LoginPage })))
 
 const loginSearchSchema = v.object({
   redirect: optionalSearchParam(v.pipe(v.string(), v.minLength(1))),

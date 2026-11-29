@@ -1,5 +1,5 @@
 import type * as React from 'react'
-import { useState } from 'react'
+import { lazy, useState } from 'react'
 import { createRoute, useNavigate } from '@tanstack/react-router'
 
 import { absoluteManagementUrl } from '../data/savedBookings'
@@ -7,8 +7,14 @@ import { mailtoShareHref, shareOrCopyLink } from '../data/shareLink'
 import { useManageReservation } from '../hooks/useManageReservation'
 import { useSavedBookings } from '../hooks/useSavedBookings'
 import { useLocale } from '../i18n'
-import { MyBookingsPage, SavedBookingCard } from '../pages/MyBookingsPage'
 import { rootRoute } from './root'
+
+const MyBookingsPage = lazy(() =>
+  import('../pages/MyBookingsPage').then((m) => ({ default: m.MyBookingsPage })),
+)
+const SavedBookingCard = lazy(() =>
+  import('../pages/MyBookingsPage').then((m) => ({ default: m.SavedBookingCard })),
+)
 
 function SavedBookingItem(props: {
   token: string

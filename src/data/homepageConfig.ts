@@ -1,8 +1,7 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore'
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage'
 import * as v from 'valibot'
 
-import { firebaseStorage, firestore } from '../firebase'
+import { firestore, getFirebaseStorage } from '../firebase'
 import type { BrandGalleryItem } from '../brands/types'
 import { getSalonId } from './salonConfig'
 import { homepageSettingsPath } from './salonPaths'
@@ -79,9 +78,16 @@ export async function saveHomepageConfig(config: HomepageConfig): Promise<void> 
 }
 
 export async function uploadHomepageImage(file: File): Promise<string> {
+  const [{ getDownloadURL, ref, uploadBytes }, firebaseStorage] = await Promise.all([
+    import('firebase/storage'),
+    getFirebaseStorage(),
+  ])
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_') || 'image'
   const path = `salons/${getSalonId()}/homepage/${Date.now()}-${safeName}`
   const storageRef = ref(firebaseStorage, path)
-  await uploadBytes(storageRef, file, { contentType: file.type || 'image/jpeg' })
+  await uploadBytes(storageRef, file, {
+    contentType: file.type || 'image/jpeg',
+    cacheControl: 'public, max-age=31536000, immutable',
+  })
   return getDownloadURL(storageRef)
 }

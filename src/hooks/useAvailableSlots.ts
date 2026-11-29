@@ -52,5 +52,6 @@ export function useAvailableSlots(input: {
         durationMinutesOverride: input.durationMinutesOverride,
       }),
     enabled,
+    staleTime: 60_000,
   })
 }

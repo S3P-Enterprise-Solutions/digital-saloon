@@ -8,5 +8,6 @@ export function useActiveServices() {
   return useQuery({
     queryKey: queryKeyOf('services', getSalonId(), 'active'),
     queryFn: fetchActiveServices,
+    staleTime: 10 * 60_000,
   })
 }

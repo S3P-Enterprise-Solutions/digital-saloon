@@ -5,8 +5,8 @@ import {
   Box,
   Button,
   Chip,
-  CircularProgress,
   IconButton,
+  LinearProgress,
   ListItemIcon,
   ListItemText,
   Menu,
@@ -21,6 +21,7 @@ import EditCalendarIcon from '@mui/icons-material/EditCalendar'
 
 import { AdminViewSwitch } from '../../components/AdminViewSwitch'
 import { CalendarEventDialog } from '../../components/CalendarEventDialog'
+import { WeekPlannerSkeleton } from '../../components/LoadingSkeletons'
 import { WeekPlanner } from '../../components/WeekPlanner'
 import type { EmployeeWithId } from '../../data/employees'
 import { formatBookedTime, type WeekPlan } from '../../data/weekPlanner'
@@ -174,6 +175,12 @@ export const AdminHomePage: React.FunctionComponent<AdminHomePageProps> = ({
       {planError ? <Alert severity="error">{t('admin.reservationsError')}</Alert> : null}
 
       <Box component="section" aria-label={t('admin.plannerLabel')} sx={{ position: 'relative' }}>
+        {planLoading && plan ? (
+          <LinearProgress
+            aria-label={t('admin.calendarLoading')}
+            sx={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5, borderRadius: 1 }}
+          />
+        ) : null}
         {plan ? (
           <WeekPlanner
             plan={plan}
@@ -240,11 +247,7 @@ export const AdminHomePage: React.FunctionComponent<AdminHomePageProps> = ({
             </MenuItem>
           ) : null}
         </Menu>
-        {planLoading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-            <CircularProgress aria-label={t('admin.calendarLoading')} />
-          </Box>
-        ) : null}
+        {planLoading && !plan ? <WeekPlannerSkeleton label={t('admin.calendarLoading')} /> : null}
       </Box>
     </Stack>
   )

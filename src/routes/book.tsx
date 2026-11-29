@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { lazy, useMemo } from 'react'
 import { createRoute, useNavigate } from '@tanstack/react-router'
 import * as v from 'valibot'
 
@@ -13,9 +13,12 @@ import { useListBookableEmployees } from '../hooks/useListBookableEmployees'
 import { useAvailableSlots } from '../hooks/useAvailableSlots'
 import { useCreateReservation } from '../hooks/useCreateReservation'
 import { useLocale } from '../i18n'
-import { BookingWizardPage } from '../pages/BookingWizardPage'
 import { customerOnly } from './customerOnly'
 import { rootRoute } from './root'
+
+const BookingWizardPage = lazy(() =>
+  import('../pages/BookingWizardPage').then((m) => ({ default: m.BookingWizardPage })),
+)
 
 const bookSearchSchema = v.object({
   serviceId: optionalSearchParam(v.pipe(v.string(), v.minLength(1))),

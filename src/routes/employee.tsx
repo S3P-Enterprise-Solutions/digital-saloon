@@ -1,9 +1,10 @@
 import type * as React from 'react'
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Outlet, createRoute, redirect, useNavigate, useRouterState } from '@tanstack/react-router'
 
 import { isEmployeeManagementEnabled } from '../brands/employeeManagement'
 import { useAuth } from '../auth/AuthProvider'
+import { PageLoadingFallback } from '../components/LoadingSkeletons'
 import { listRange } from '../data/calendarRange'
 import { todayYmdInTimeZone } from '../data/calendarMath'
 import type { WeeklyDraft } from '../data/openingHoursForm'
@@ -21,13 +22,31 @@ import { useSalon } from '../hooks/useSalon'
 import { useUserProfile } from '../hooks/useUserProfile'
 import { useLocale } from '../i18n'
 import type { HoursSaveState } from '../components/WeeklyHoursForm'
-import { EmployeeBookingsPage } from '../pages/employee/EmployeeBookingsPage'
-import { EmployeeHoursPage } from '../pages/employee/EmployeeHoursPage'
-import { EmployeeLayoutPage, type EmployeeNavSection } from '../pages/employee/EmployeeLayoutPage'
-import { EmployeePasswordPage } from '../pages/employee/EmployeePasswordPage'
+import type { EmployeeNavSection } from '../pages/employee/EmployeeLayoutPage'
 import { EmployeePlaceholderPage } from '../pages/employee/EmployeePlaceholderPage'
-import { EmployeeServicesPage } from '../pages/employee/EmployeeServicesPage'
 import { rootRoute } from './root'
+
+const EmployeeBookingsPage = lazy(() =>
+  import('../pages/employee/EmployeeBookingsPage').then((m) => ({
+    default: m.EmployeeBookingsPage,
+  })),
+)
+const EmployeeHoursPage = lazy(() =>
+  import('../pages/employee/EmployeeHoursPage').then((m) => ({ default: m.EmployeeHoursPage })),
+)
+const EmployeeLayoutPage = lazy(() =>
+  import('../pages/employee/EmployeeLayoutPage').then((m) => ({ default: m.EmployeeLayoutPage })),
+)
+const EmployeePasswordPage = lazy(() =>
+  import('../pages/employee/EmployeePasswordPage').then((m) => ({
+    default: m.EmployeePasswordPage,
+  })),
+)
+const EmployeeServicesPage = lazy(() =>
+  import('../pages/employee/EmployeeServicesPage').then((m) => ({
+    default: m.EmployeeServicesPage,
+  })),
+)
 
 function employeeManagementEnabled(): boolean {
   return isEmployeeManagementEnabled()
@@ -103,7 +122,9 @@ const EmployeeLayoutRoute: React.FunctionComponent = () => {
         })
       }}
     >
-      <Outlet />
+      <Suspense fallback={<PageLoadingFallback label={t('employee.loading')} />}>
+        <Outlet />
+      </Suspense>
     </EmployeeLayoutPage>
   )
 }

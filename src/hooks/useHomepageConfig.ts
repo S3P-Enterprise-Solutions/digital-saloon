@@ -10,5 +10,6 @@ export function useHomepageConfig(): UseQueryResult<HomepageConfig> {
   return useQuery({
     queryKey: queryKeyOf('homepageConfig', salonId),
     queryFn: fetchHomepageConfig,
+    staleTime: 15 * 60_000,
   })
 }

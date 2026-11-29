@@ -1,5 +1,5 @@
 import type * as React from 'react'
-import { Alert, Box, Button, CircularProgress, IconButton, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, IconButton, LinearProgress, Stack, Typography } from '@mui/material'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 
@@ -74,13 +74,11 @@ export const BookingMonthCalendar: React.FunctionComponent<BookingMonthCalendarP
         </IconButton>
       </Stack>
 
-      {loading ? (
-        <CircularProgress
-          aria-label={t('book.availabilityLoading')}
-          size={24}
-          sx={{ mb: 2, display: 'block', mx: 'auto' }}
-        />
-      ) : null}
+      <Box sx={{ height: 4, mb: 1.5 }}>
+        {loading ? (
+          <LinearProgress aria-label={t('book.availabilityLoading')} sx={{ borderRadius: 1 }} />
+        ) : null}
+      </Box>
       {error ? (
         <Alert severity="error" sx={{ mb: 2 }}>
           {t('book.availabilityError')}

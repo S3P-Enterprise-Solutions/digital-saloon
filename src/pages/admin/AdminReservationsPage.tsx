@@ -5,7 +5,6 @@ import {
   Box,
   Button,
   Chip,
-  CircularProgress,
   Paper,
   Stack,
   Table,
@@ -19,6 +18,7 @@ import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
 
 import { AdminViewSwitch } from '../../components/AdminViewSwitch'
 import { CalendarEventDialog } from '../../components/CalendarEventDialog'
+import { TableRowsSkeleton } from '../../components/LoadingSkeletons'
 import type { BlockedSlotWithId } from '../../data/blockedSlots'
 import { formatViennaDateTime } from '../../data/dateFormat'
 import { reservationStatusColor } from '../../data/reservationStatus'
@@ -105,7 +105,7 @@ export const AdminReservationsPage: React.FunctionComponent<AdminReservationsPag
         />
       </Stack>
 
-      {isLoading ? <CircularProgress aria-label={t('admin.loading')} /> : null}
+      {isLoading ? <TableRowsSkeleton label={t('admin.loading')} /> : null}
       {isError ? <Alert severity="error">{t('admin.reservationsError')}</Alert> : null}
 
       {!isLoading && !isError && rows.length === 0 ? (

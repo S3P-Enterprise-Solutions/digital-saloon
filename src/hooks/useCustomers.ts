@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import { listCustomers } from '../data/customersApi'
 import { getSalonId } from '../data/salonConfig'
@@ -10,5 +10,6 @@ export function useCustomers(search: string, enabled = true) {
     queryKey: queryKeyOf('customers', getSalonId(), normalized),
     queryFn: () => listCustomers(normalized || undefined),
     enabled,
+    placeholderData: keepPreviousData,
   })
 }

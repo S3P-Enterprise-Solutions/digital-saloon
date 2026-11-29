@@ -1,4 +1,4 @@
-﻿import { useQuery } from '@tanstack/react-query'
+﻿import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import { fetchBlockedSlotsInRange } from '../data/blockedSlots'
 import { getSalonId } from '../data/salonConfig'
@@ -9,5 +9,6 @@ export function useBlockedSlots(rangeStartIso: string, rangeEndIso: string, enab
     queryKey: queryKeyOf('blockedSlots', getSalonId(), rangeStartIso, rangeEndIso),
     queryFn: () => fetchBlockedSlotsInRange(rangeStartIso, rangeEndIso),
     enabled,
+    placeholderData: keepPreviousData,
   })
 }

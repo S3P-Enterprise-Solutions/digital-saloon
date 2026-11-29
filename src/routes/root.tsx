@@ -1,11 +1,16 @@
 import type * as React from 'react'
+import { Suspense, useCallback } from 'react'
 import { Outlet, createRootRoute, useNavigate, useRouterState } from '@tanstack/react-router'
 
 import { useAuth } from '../auth/AuthProvider'
 import { AppShell, type AdminNavItem } from '../components/AppShell'
+import { PageLoadingFallback } from '../components/LoadingSkeletons'
+import { isConstrainedNetworkNow } from '../hooks/useNetworkStatus'
 import { usePageViewLogger } from '../hooks/usePageViewLogger'
+import { usePublicQueryPersistence } from '../hooks/usePublicQueryPersistence'
 import { useSignOut } from '../hooks/useSignOut'
 import { useSalon } from '../hooks/useSalon'
+import { useLocale } from '../i18n'
 
 const settingsPaths = [
   '/admin/settings',
@@ -26,19 +31,29 @@ function activeAdminNavOf(pathname: string): AdminNavItem | null {
 }
 
 const RootRoute: React.FunctionComponent = () => {
+  usePublicQueryPersistence()
   const { user, isOperator } = useAuth()
+  const { t } = useLocale()
   const navigate = useNavigate()
   const signOut = useSignOut()
   const salon = useSalon()
 
   const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const isNavigating = useRouterState({ select: (state) => state.status === 'pending' })
   usePageViewLogger(pathname)
+
+  const handleBookPrefetch = useCallback(() => {
+    if (isConstrainedNetworkNow()) return
+    void import('../pages/BookingWizardPage')
+  }, [])
 
   return (
     <AppShell
       salon={salon.data ?? null}
       email={user ? (user.email ?? (isOperator ? 'Operator' : 'Admin')) : null}
       activeAdminNav={activeAdminNavOf(pathname)}
+      isNavigating={isNavigating}
+      onBookPrefetch={handleBookPrefetch}
       contentWidth={
         pathname === '/' || pathname === '/balayage'
           ? 'full'
@@ -86,7 +101,9 @@ const RootRoute: React.FunctionComponent = () => {
         })
       }}
     >
-      <Outlet />
+      <Suspense fallback={<PageLoadingFallback label={t('app.loading')} />}>
+        <Outlet />
+      </Suspense>
     </AppShell>
   )
 }

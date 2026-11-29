@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   cancelReservationAdmin,
@@ -17,6 +17,7 @@ export function useAdminReservations(rangeStartIso: string, rangeEndIso: string,
     queryKey: queryKeyOf('adminReservations', getSalonId(), rangeStartIso, rangeEndIso),
     queryFn: () => fetchReservationsInRange(rangeStartIso, rangeEndIso),
     enabled,
+    placeholderData: keepPreviousData,
   })
 }
 

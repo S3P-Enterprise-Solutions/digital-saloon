@@ -1,5 +1,7 @@
 import type * as React from 'react'
-import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, Paper, Stack, Typography } from '@mui/material'
+
+import { CardListSkeleton } from '../../components/LoadingSkeletons'
 
 import { formatViennaDateTime } from '../../data/dateFormat'
 import type { ReservationWithId } from '../../data/reservations'
@@ -38,7 +40,7 @@ export const AdminPendingPage: React.FunctionComponent<AdminPendingPageProps> = 
         ) : null}
       </Typography>
 
-      {isLoading ? <CircularProgress aria-label={t('admin.loading')} /> : null}
+      {isLoading ? <CardListSkeleton label={t('admin.loading')} /> : null}
       {isError ? <Alert severity="error">{t('admin.reservationsError')}</Alert> : null}
       {confirmError ? <Alert severity="error">{confirmError}</Alert> : null}
 
