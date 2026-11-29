@@ -17,6 +17,7 @@ import {
 import * as v from 'valibot'
 
 import { BookingMonthCalendar } from '../components/BookingMonthCalendar'
+import { ServicesGridSkeleton } from '../components/LoadingSkeletons'
 import type { AvailableSlotDto, BookingFailure } from '../data/bookingApi'
 import {
   findEarliestAvailableDate,
@@ -255,9 +256,7 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
             <Typography id="step-service" variant="h2" sx={{ fontSize: '1.15rem', mb: 2 }}>
               {t('book.step.service')}
             </Typography>
-            {servicesLoading ? (
-              <CircularProgress aria-label={t('book.servicesLoading')} size={28} />
-            ) : null}
+            {servicesLoading ? <ServicesGridSkeleton label={t('book.servicesLoading')} /> : null}
             {servicesError ? <Alert severity="error">{t('book.servicesError')}</Alert> : null}
             <Box
               sx={{
@@ -621,6 +620,9 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
                   <Button
                     variant="contained"
                     disabled={isSubmitting}
+                    startIcon={
+                      isSubmitting ? <CircularProgress size={16} color="inherit" /> : undefined
+                    }
                     onClick={() => {
                       const result = v.safeParse(bookingContactSchema, {
                         firstName: firstName.trim(),

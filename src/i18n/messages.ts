@@ -12,6 +12,9 @@ export type Messages = {
   'nav.home': string
   'app.pullToRefresh': string
   'app.refreshing': string
+  'app.loading': string
+  'app.offlineBanner': string
+  'app.updating': string
 
   'home.place': string
   'home.intro': string
@@ -695,6 +698,9 @@ export const de: Messages = {
   'nav.home': 'KIMM Hair, zur Startseite',
   'app.pullToRefresh': 'Zum Aktualisieren nach unten ziehen',
   'app.refreshing': 'Wird aktualisiert…',
+  'app.loading': 'Seite wird geladen…',
+  'app.offlineBanner': 'Keine Internetverbindung — gespeicherte Daten werden angezeigt.',
+  'app.updating': 'Daten werden aktualisiert…',
 
   'home.place': 'Friseur in Meran',
   'home.intro':
@@ -1450,6 +1456,9 @@ export const it: Messages = {
   'nav.home': 'KIMM Hair, vai alla home',
   'app.pullToRefresh': 'Trascina verso il basso per aggiornare',
   'app.refreshing': 'Aggiornamento…',
+  'app.loading': 'Caricamento della pagina…',
+  'app.offlineBanner': 'Nessuna connessione Internet — vengono mostrati i dati salvati.',
+  'app.updating': 'Aggiornamento dati…',
 
   'home.place': 'Parrucchiere a Merano',
   'home.intro':

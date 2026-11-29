@@ -1,10 +1,12 @@
 import type * as React from 'react'
 import { useState } from 'react'
 import {
+  Alert,
   Box,
   Button,
   Container,
   IconButton,
+  LinearProgress,
   Link,
   Menu,
   MenuItem,
@@ -18,11 +20,13 @@ import MarkEmailUnreadOutlinedIcon from '@mui/icons-material/MarkEmailUnreadOutl
 import MenuIcon from '@mui/icons-material/Menu'
 import GroupOutlinedIcon from '@mui/icons-material/GroupOutlined'
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined'
-import { useQueryClient } from '@tanstack/react-query'
+import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 
 import { getActiveBrandModule } from '../brands/active'
 import { telHref } from '../data/phone'
 import type { Salon } from '../data/schemas'
+import { isPublicQueryRoot } from '../hooks/queryKeys'
+import { useOnlineStatus } from '../hooks/useNetworkStatus'
 import { useLocale } from '../i18n'
 import { localeLabels, locales } from '../i18n'
 import { brand } from '../theme'
@@ -39,6 +43,8 @@ export type AppShellProps = {
   activeAdminNav: AdminNavItem | null
   /** `full` lets the page own its width (home page bands); `wide` suits dashboards. */
   contentWidth: 'contained' | 'wide' | 'full'
+  isNavigating?: boolean
+  onBookPrefetch?: () => void
   onHomeClick: () => void
   onBalayageClick: () => void
   onBookClick: () => void
@@ -57,6 +63,8 @@ export const AppShell: React.FunctionComponent<AppShellProps> = ({
   email,
   activeAdminNav,
   contentWidth,
+  isNavigating = false,
+  onBookPrefetch,
   onHomeClick,
   onBalayageClick,
   onBookClick,
@@ -71,6 +79,13 @@ export const AppShell: React.FunctionComponent<AppShellProps> = ({
 }) => {
   const { locale, setLocale, t } = useLocale()
   const queryClient = useQueryClient()
+  const isFetching =
+    useIsFetching({
+      predicate: (query) =>
+        query.state.status === 'pending' && isPublicQueryRoot(query.queryKey[0]),
+    }) > 0
+  const isOnline = useOnlineStatus()
+  const showTopProgress = isNavigating || isFetching
   const activeBrand = getActiveBrandModule()
   const showBalayageNav = activeBrand.features.balayage === true
   const FooterBrand = activeBrand.shell?.FooterBrand
@@ -78,7 +93,20 @@ export const AppShell: React.FunctionComponent<AppShellProps> = ({
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', overflowX: 'clip' }}>
-      <Header>
+      <Header sx={{ position: 'relative' }}>
+        {showTopProgress ? (
+          <LinearProgress
+            aria-label={t('app.updating')}
+            sx={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 3,
+              zIndex: 20,
+            }}
+          />
+        ) : null}
         <Container maxWidth="lg" className="header-inner">
           <HeaderWordmark label={t('nav.home')} onClick={onHomeClick} />
           <nav className="header-nav" aria-label={t('nav.main')}>
@@ -199,6 +227,8 @@ export const AppShell: React.FunctionComponent<AppShellProps> = ({
                   variant="contained"
                   color="primary"
                   onClick={onBookClick}
+                  onMouseEnter={onBookPrefetch}
+                  onFocus={onBookPrefetch}
                   sx={{
                     whiteSpace: 'nowrap',
                     px: { xs: 1.25, sm: 2.5 },
@@ -241,6 +271,16 @@ export const AppShell: React.FunctionComponent<AppShellProps> = ({
           </nav>
         </Container>
       </Header>
+
+      {!isOnline ? (
+        <Alert
+          severity="warning"
+          role="status"
+          sx={{ borderRadius: 0, justifyContent: 'center', py: 0.5 }}
+        >
+          {t('app.offlineBanner')}
+        </Alert>
+      ) : null}
 
       <Box component="main" sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
         <PullToRefresh

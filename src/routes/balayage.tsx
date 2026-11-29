@@ -1,8 +1,12 @@
+import { lazy } from 'react'
 import { createRoute, useNavigate, type AnyRoute } from '@tanstack/react-router'
 
 import type { BalayageContent } from '../features/balayage/content'
-import { BalayagePage } from '../features/balayage/BalayagePage'
 import { customerOnly } from './customerOnly'
+
+const BalayagePage = lazy(() =>
+  import('../features/balayage/BalayagePage').then((m) => ({ default: m.BalayagePage })),
+)
 
 export function createBalayageRoute(parent: AnyRoute, content: BalayageContent): AnyRoute {
   return createRoute({

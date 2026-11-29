@@ -1,15 +1,7 @@
 ﻿import type * as React from 'react'
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  Container,
-  Link,
-  Stack,
-  Typography,
-} from '@mui/material'
+import { Alert, Box, Button, Container, Link, Stack, Typography } from '@mui/material'
 
+import { ServicesRowsSkeleton } from '../../components/LoadingSkeletons'
 import { HeroWordmark } from './shell'
 import { parseYmd, viennaTodayYmd } from '../../data/bookingCalendar'
 import { isSectionVisible, resolveGalleryImages } from '../../data/homepageConfig'
@@ -142,6 +134,8 @@ export const HomePage: React.FunctionComponent<HomePageProps> = ({
                   (locale === 'it' ? galleryImages[0]?.altIt : galleryImages[0]?.altDe) ??
                   'Hairboutique OHG Studio'
                 }
+                fetchPriority="high"
+                decoding="async"
                 sx={{
                   width: '100%',
                   aspectRatio: '3 / 2',
@@ -202,6 +196,8 @@ export const HomePage: React.FunctionComponent<HomePageProps> = ({
                 component="img"
                 src={galleryImages[1]?.src ?? hairboutiqueProfile.heroSlides[1]}
                 alt={(locale === 'it' ? galleryImages[1]?.altIt : galleryImages[1]?.altDe) ?? ''}
+                loading="lazy"
+                decoding="async"
                 sx={{
                   width: '100%',
                   aspectRatio: '3 / 2',
@@ -224,6 +220,8 @@ export const HomePage: React.FunctionComponent<HomePageProps> = ({
                 component="img"
                 src={galleryImages[3]?.src ?? '/hairboutique/team.jpeg'}
                 alt={(locale === 'it' ? galleryImages[3]?.altIt : galleryImages[3]?.altDe) ?? ''}
+                loading="lazy"
+                decoding="async"
                 sx={{
                   width: '100%',
                   aspectRatio: '3 / 4',
@@ -245,6 +243,8 @@ export const HomePage: React.FunctionComponent<HomePageProps> = ({
                   component="img"
                   src={galleryImages[2]?.src ?? hairboutiqueProfile.heroSlides[2]}
                   alt={(locale === 'it' ? galleryImages[2]?.altIt : galleryImages[2]?.altDe) ?? ''}
+                  loading="lazy"
+                  decoding="async"
                   sx={{
                     width: '100%',
                     height: '100%',
@@ -281,7 +281,7 @@ export const HomePage: React.FunctionComponent<HomePageProps> = ({
             </Typography>
           </Stack>
 
-          {servicesLoading ? <CircularProgress size={28} /> : null}
+          {servicesLoading ? <ServicesRowsSkeleton label={t('book.servicesLoading')} /> : null}
           {servicesError ? <Alert severity="error">{t('home.servicesError')}</Alert> : null}
           {!servicesLoading && !servicesError && sortedServices.length === 0 ? (
             <Alert severity="info">{t('home.servicesEmpty')}</Alert>

@@ -9,5 +9,6 @@ export function useOpeningHours(enabled: boolean) {
     queryKey: queryKeyOf('openingHours', getSalonId()),
     queryFn: fetchOpeningHours,
     enabled,
+    staleTime: 15 * 60_000,
   })
 }

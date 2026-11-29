@@ -8,5 +8,6 @@ export function useSalon() {
   return useQuery({
     queryKey: queryKeyOf('salon', getSalonId()),
     queryFn: fetchSalon,
+    staleTime: 30 * 60_000,
   })
 }

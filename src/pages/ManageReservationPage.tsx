@@ -1,6 +1,8 @@
 import type * as React from 'react'
 import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from '@mui/material'
 
+import { CardListSkeleton } from '../components/LoadingSkeletons'
+
 import type { AvailableSlotDto, PublicReservation } from '../data/bookingApi'
 import { slotsByDate } from '../data/bookingCalendar'
 import { formatViennaDate, formatViennaDateTime, formatViennaTime } from '../data/dateFormat'
@@ -56,7 +58,7 @@ export const ManageReservationPage: React.FunctionComponent<ManageReservationPag
         <Typography color="text.secondary">{t('manage.subtitle')}</Typography>
       </Paper>
 
-      {isLoading ? <CircularProgress aria-label={t('manage.loading')} /> : null}
+      {isLoading ? <CardListSkeleton count={1} label={t('manage.loading')} /> : null}
       {isError ? <Alert severity="error">{t('manage.notFound')}</Alert> : null}
 
       {reservation ? (
@@ -92,6 +94,9 @@ export const ManageReservationPage: React.FunctionComponent<ManageReservationPag
                 variant="outlined"
                 onClick={onCancel}
                 disabled={cancelPending || reschedulePending}
+                startIcon={
+                  cancelPending ? <CircularProgress size={16} color="inherit" /> : undefined
+                }
               >
                 {cancelPending ? t('manage.cancelling') : t('manage.cancel')}
               </Button>

@@ -6,6 +6,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 
 import { isSectionVisible, resolveGalleryImages } from '../../data/homepageConfig'
+import { isConstrainedNetwork } from '../../data/networkHints'
 import { telHref } from '../../data/phone'
 import type { Salon } from '../../data/schemas'
 import { useLocale } from '../../i18n'
@@ -35,8 +36,9 @@ export const HomePage: React.FunctionComponent<HomePageProps> = ({
 
   const heroImages = salon1500Profile.heroSlides
   useEffect(() => {
-    if (heroImages.length <= 1) return
+    if (heroImages.length <= 1 || isConstrainedNetwork()) return
     const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
       setHeroIndex((prev) => (prev + 1) % heroImages.length)
     }, 5000)
     return () => window.clearInterval(timer)
@@ -49,8 +51,9 @@ export const HomePage: React.FunctionComponent<HomePageProps> = ({
   const visibleStyleCount = Math.min(3, galleryCount)
 
   useEffect(() => {
-    if (galleryCount <= 3 || stylesPaused) return
+    if (galleryCount <= 3 || stylesPaused || isConstrainedNetwork()) return
     const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
       setStylesIndex((prev) => (prev + 1) % galleryCount)
     }, 4000)
     return () => window.clearInterval(timer)
@@ -97,6 +100,8 @@ export const HomePage: React.FunctionComponent<HomePageProps> = ({
               src={currentHero}
               alt=""
               aria-hidden
+              fetchPriority="high"
+              decoding="async"
               sx={{
                 position: 'absolute',
                 inset: 0,
@@ -226,6 +231,7 @@ export const HomePage: React.FunctionComponent<HomePageProps> = ({
                     src={item.src}
                     alt={locale === 'it' ? item.altIt : item.altDe}
                     loading="lazy"
+                    decoding="async"
                     sx={{
                       width: '100%',
                       height: '100%',
@@ -331,6 +337,7 @@ export const HomePage: React.FunctionComponent<HomePageProps> = ({
                       src={stylist.imageUrl}
                       alt={stylist.name}
                       loading="lazy"
+                      decoding="async"
                       sx={{
                         position: 'absolute',
                         inset: 0,
@@ -440,6 +447,7 @@ export const HomePage: React.FunctionComponent<HomePageProps> = ({
                     src={section.imageUrl}
                     alt={title}
                     loading="lazy"
+                    decoding="async"
                     sx={{
                       width: '100%',
                       maxHeight: 380,

@@ -5,7 +5,6 @@ import {
   Box,
   Button,
   Chip,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -23,6 +22,7 @@ import {
 import AddIcon from '@mui/icons-material/Add'
 import NotesOutlinedIcon from '@mui/icons-material/NotesOutlined'
 
+import { TableRowsSkeleton } from '../../components/LoadingSkeletons'
 import type { SaveCustomerInput } from '../../data/customersApi'
 import { formatViennaDateTime } from '../../data/dateFormat'
 import type { Customer } from '../../data/schemas'
@@ -118,7 +118,7 @@ export const AdminCustomersPage: React.FunctionComponent<AdminCustomersPageProps
         fullWidth
       />
 
-      {isLoading ? <CircularProgress aria-label={t('admin.loading')} /> : null}
+      {isLoading ? <TableRowsSkeleton label={t('admin.loading')} /> : null}
       {isError ? <Alert severity="error">{t('admin.customersError')}</Alert> : null}
 
       {!isLoading && !isError && customers && customers.length === 0 ? (

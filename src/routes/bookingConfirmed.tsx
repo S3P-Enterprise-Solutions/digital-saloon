@@ -1,10 +1,13 @@
-import { useEffect } from 'react'
+import { lazy, useEffect } from 'react'
 import { createRoute, useNavigate } from '@tanstack/react-router'
 import * as v from 'valibot'
 
 import { useSavedBookings } from '../hooks/useSavedBookings'
-import { BookingConfirmedPage } from '../pages/BookingConfirmedPage'
 import { rootRoute } from './root'
+
+const BookingConfirmedPage = lazy(() =>
+  import('../pages/BookingConfirmedPage').then((m) => ({ default: m.BookingConfirmedPage })),
+)
 
 const confirmedSearchSchema = v.object({
   reservationId: v.pipe(v.string(), v.minLength(1)),

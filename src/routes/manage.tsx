@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, useState } from 'react'
 import { createRoute, useNavigate } from '@tanstack/react-router'
 
 import { upcomingViennaDates } from '../data/dateFormat'
@@ -9,8 +9,11 @@ import {
   useRescheduleReservation,
 } from '../hooks/useManageReservation'
 import { useLocale } from '../i18n'
-import { ManageReservationPage } from '../pages/ManageReservationPage'
 import { rootRoute } from './root'
+
+const ManageReservationPage = lazy(() =>
+  import('../pages/ManageReservationPage').then((m) => ({ default: m.ManageReservationPage })),
+)
 
 export const manageRoute = createRoute({
   getParentRoute: () => rootRoute,

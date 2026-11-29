@@ -1,11 +1,12 @@
 import type * as React from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, CircularProgress } from '@mui/material'
 import { Outlet, createRoute, redirect, useNavigate } from '@tanstack/react-router'
 import * as v from 'valibot'
 
 import { isEmployeeManagementEnabled } from '../brands/employeeManagement'
 import { useAuth } from '../auth/AuthProvider'
+import { PageLoadingFallback } from '../components/LoadingSkeletons'
 import { listRange, startOfWeekYmd } from '../data/calendarRange'
 import { addCalendarDays, todayYmdInTimeZone } from '../data/calendarMath'
 import { monthSlotQueryPlan, viennaTodayYmd } from '../data/bookingCalendar'
@@ -63,21 +64,60 @@ import {
 } from '../hooks/useStaffOverview'
 import { useUserProfile } from '../hooks/useUserProfile'
 import { useLocale } from '../i18n'
-import { AdminActivityLogsPage } from '../pages/admin/AdminActivityLogsPage'
-import { AdminCustomerDetailPage } from '../pages/admin/AdminCustomerDetailPage'
-import { AdminCustomersPage } from '../pages/admin/AdminCustomersPage'
-import { AdminEmployeesPage } from '../pages/admin/AdminEmployeesPage'
-import { AdminHomePage } from '../pages/admin/AdminHomePage'
-import { AdminHomepagePage } from '../pages/admin/AdminHomepagePage'
-import { AdminManualBookingPage } from '../pages/admin/AdminManualBookingPage'
-import { AdminPendingPage } from '../pages/admin/AdminPendingPage'
-import { AdminOpeningHoursPage } from '../pages/admin/AdminOpeningHoursPage'
 import { AdminPlaceholderPage } from '../pages/admin/AdminPlaceholderPage'
-import { AdminReservationDetailPage } from '../pages/admin/AdminReservationDetailPage'
-import { AdminReservationsPage } from '../pages/admin/AdminReservationsPage'
-import { AdminServicesPage } from '../pages/admin/AdminServicesPage'
-import { AdminSettingsPage } from '../pages/admin/AdminSettingsPage'
 import { rootRoute } from './root'
+
+const AdminActivityLogsPage = lazy(() =>
+  import('../pages/admin/AdminActivityLogsPage').then((m) => ({
+    default: m.AdminActivityLogsPage,
+  })),
+)
+const AdminCustomerDetailPage = lazy(() =>
+  import('../pages/admin/AdminCustomerDetailPage').then((m) => ({
+    default: m.AdminCustomerDetailPage,
+  })),
+)
+const AdminCustomersPage = lazy(() =>
+  import('../pages/admin/AdminCustomersPage').then((m) => ({ default: m.AdminCustomersPage })),
+)
+const AdminEmployeesPage = lazy(() =>
+  import('../pages/admin/AdminEmployeesPage').then((m) => ({ default: m.AdminEmployeesPage })),
+)
+const AdminHomePage = lazy(() =>
+  import('../pages/admin/AdminHomePage').then((m) => ({ default: m.AdminHomePage })),
+)
+const AdminHomepagePage = lazy(() =>
+  import('../pages/admin/AdminHomepagePage').then((m) => ({ default: m.AdminHomepagePage })),
+)
+const AdminManualBookingPage = lazy(() =>
+  import('../pages/admin/AdminManualBookingPage').then((m) => ({
+    default: m.AdminManualBookingPage,
+  })),
+)
+const AdminPendingPage = lazy(() =>
+  import('../pages/admin/AdminPendingPage').then((m) => ({ default: m.AdminPendingPage })),
+)
+const AdminOpeningHoursPage = lazy(() =>
+  import('../pages/admin/AdminOpeningHoursPage').then((m) => ({
+    default: m.AdminOpeningHoursPage,
+  })),
+)
+const AdminReservationDetailPage = lazy(() =>
+  import('../pages/admin/AdminReservationDetailPage').then((m) => ({
+    default: m.AdminReservationDetailPage,
+  })),
+)
+const AdminReservationsPage = lazy(() =>
+  import('../pages/admin/AdminReservationsPage').then((m) => ({
+    default: m.AdminReservationsPage,
+  })),
+)
+const AdminServicesPage = lazy(() =>
+  import('../pages/admin/AdminServicesPage').then((m) => ({ default: m.AdminServicesPage })),
+)
+const AdminSettingsPage = lazy(() =>
+  import('../pages/admin/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })),
+)
 
 const AdminLayoutRoute: React.FunctionComponent = () => {
   const { user, isOperator, isLoading: authLoading } = useAuth()
@@ -104,7 +144,11 @@ const AdminLayoutRoute: React.FunctionComponent = () => {
     return <AdminPlaceholderPage title={t('admin.title')} description={t('admin.forbidden')} />
   }
 
-  return <Outlet />
+  return (
+    <Suspense fallback={<PageLoadingFallback label={t('admin.loading')} />}>
+      <Outlet />
+    </Suspense>
+  )
 }
 
 export const adminRoute = createRoute({
@@ -204,7 +248,9 @@ const AdminIndexRoute: React.FunctionComponent = () => {
       planLoading={
         !weekReady ||
         weekReservations.isLoading ||
+        weekReservations.isPlaceholderData ||
         weekBlockedSlots.isLoading ||
+        weekBlockedSlots.isPlaceholderData ||
         openingHours.isLoading ||
         closures.isLoading
       }

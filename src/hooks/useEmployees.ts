@@ -9,5 +9,6 @@ export function useActiveEmployees(enabled = true) {
     queryKey: queryKeyOf('employees', getSalonId()),
     queryFn: fetchActiveEmployees,
     enabled,
+    staleTime: 10 * 60_000,
   })
 }
