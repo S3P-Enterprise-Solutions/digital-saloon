@@ -35,28 +35,31 @@ export async function processPendingReservationsOnce(input?: {
   for (const doc of snap.docs) {
     const data = doc.data()
     const hasStartAt = typeof data.startAt === 'string' && data.startAt.trim().length > 0
-    const startAt = hasStartAt ? new Date(data.startAt) : null
+    // Unscheduled request-only inquiries hold no slot lock and must not be silently auto-expired.
+    if (!hasStartAt) continue
+    const startAt = new Date(data.startAt as string)
+    if (Number.isNaN(startAt.getTime())) continue
     const empId = typeof data.employeeId === 'string' ? data.employeeId : null
-    const lockRef =
-      startAt && !Number.isNaN(startAt.getTime())
-        ? db
-            .collection('salons')
-            .doc(salonId)
-            .collection('slotLocks')
-            .doc(lockIdForStart(startAt, empId))
-        : null
+    const lockRef = db
+      .collection('salons')
+      .doc(salonId)
+      .collection('slotLocks')
+      .doc(lockIdForStart(startAt, empId))
 
     const didExpire = await db.runTransaction(async (tx) => {
       const fresh = await tx.get(doc.ref)
       if (!fresh.exists) return false
-      const data = fresh.data()!
-      if (String(data.status) !== 'PENDING') return false
-      if (String(data.createdAt) > cutoffIso) return false
+      const freshData = fresh.data()!
+      if (String(freshData.status) !== 'PENDING') return false
+      if (typeof freshData.startAt !== 'string' || freshData.startAt.trim().length === 0) {
+        return false
+      }
+      if (String(freshData.createdAt) > cutoffIso) return false
 
-      const lockSnap = lockRef ? await tx.get(lockRef) : null
+      const lockSnap = await tx.get(lockRef)
       const updatedAt = now.toISOString()
       tx.update(doc.ref, { status: 'EXPIRED', updatedAt })
-      if (lockRef && lockSnap?.exists && lockSnap.data()?.reservationId === doc.id) {
+      if (lockSnap.exists && lockSnap.data()?.reservationId === doc.id) {
         tx.delete(lockRef)
       }
       return true

@@ -348,12 +348,14 @@ export const adminUpdateReservation = onCall({ region: functionsRegion }, async 
   })
   const wasUnscheduled =
     typeof beforeData.startAt !== 'string' || beforeData.startAt.trim().length === 0
-  if (wasUnscheduled && afterData.status === 'CONFIRMED') {
-    await notifyCustomerConfirmed({
-      reservationId,
-      data: afterData,
-      salon,
-    })
+  if (wasUnscheduled) {
+    if (afterData.status === 'CONFIRMED') {
+      await notifyCustomerConfirmed({
+        reservationId,
+        data: afterData,
+        salon,
+      })
+    }
   } else {
     await notifyCustomerRescheduled({
       reservationId,

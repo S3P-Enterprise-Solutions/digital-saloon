@@ -113,6 +113,7 @@ export type Messages = {
   'book.continueToDate': string
   'book.continueToRequest': string
   'book.requestOnlyTag': string
+  'book.requestOnlyCartHint': string
   'book.requestOnlyNotice': string
   'book.estimatedDuration': string
   'book.requestNotes': string
@@ -836,6 +837,8 @@ export const de: Messages = {
   'book.continueToDate': 'Weiter zur Terminauswahl',
   'book.continueToRequest': 'Weiter zur Anfrage',
   'book.requestOnlyTag': 'Nur auf Anfrage',
+  'book.requestOnlyCartHint':
+    'Enthält eine Leistung auf Anfrage – der gesamte Termin wird ohne Datumsauswahl angefragt.',
   'book.requestOnlyNotice':
     'Mindestens eine gewählte Leistung ist nur auf Anfrage möglich. Wählen Sie keinen fixen Tag – teilen Sie uns einfach Ihre zeitlichen Wünsche und Notizen mit. Der Salon meldet sich mit einem Terminvorschlag bei Ihnen.',
   'book.estimatedDuration': 'Geschätzte Dauer: ca. {minutes} Min.',
@@ -1618,6 +1621,8 @@ export const it: Messages = {
   'book.continueToDate': 'Continua alla scelta della data',
   'book.continueToRequest': 'Continua alla richiesta',
   'book.requestOnlyTag': 'Solo su richiesta',
+  'book.requestOnlyCartHint':
+    'Include un servizio su richiesta – l’intero appuntamento verrà richiesto senza scelta della data.',
   'book.requestOnlyNotice':
     'Almeno un servizio selezionato è disponibile solo su richiesta. Non serve scegliere una data fissa: indicaci le tue preferenze di orario e le note. Il salone ti ricontatterà per fissare l’appuntamento.',
   'book.estimatedDuration': 'Durata stimata: ca. {minutes} min',

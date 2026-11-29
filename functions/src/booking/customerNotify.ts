@@ -93,6 +93,9 @@ export async function notifyCustomerRescheduled(input: {
   salon: Pick<SalonContext, 'salonName' | 'salonAddress' | 'salonPhone' | 'timeZone'>
   managementToken?: string | null
 }): Promise<boolean> {
+  if (typeof input.before.startAt !== 'string' || input.before.startAt.trim().length === 0) {
+    return false
+  }
   const changed = isReservationScheduleChange(
     {
       startAt: String(input.before.startAt ?? ''),

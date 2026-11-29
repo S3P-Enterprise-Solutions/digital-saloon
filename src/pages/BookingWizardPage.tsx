@@ -392,6 +392,11 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
                 <Typography variant="body2" color="text.secondary">
                   {priceSummaryText}
                 </Typography>
+                {isRequestOnly ? (
+                  <Typography variant="body2" color="primary.main" sx={{ mt: 0.5 }}>
+                    {t('book.requestOnlyCartHint')}
+                  </Typography>
+                ) : null}
               </Box>
               <Button
                 variant="contained"
