@@ -14,7 +14,6 @@ import { isPublicQueryRoot } from './queryKeys'
 const STORAGE_KEY = 'salonflow:public-cache:v2'
 const CACHE_VERSION = 2
 const MAX_AGE_MS = 24 * 60 * 60 * 1000 // 24 hours
-const WRITE_DEBOUNCE_MS = 500
 
 const serviceWithIdSchema = v.object({
   id: v.pipe(v.string(), v.minLength(1)),
@@ -114,6 +113,7 @@ export function savePublicQueryCache(
     for (const query of queryClient.getQueryCache().getAll()) {
       if (
         query.state.status === 'success' &&
+        !query.state.isInvalidated &&
         query.state.data !== undefined &&
         now - query.state.dataUpdatedAt <= MAX_AGE_MS &&
         isPersistablePublicQuery(query.queryKey)
@@ -143,23 +143,19 @@ export function usePublicQueryPersistence(): void {
   hydratePublicQueryCache(queryClient)
 
   useEffect(() => {
-    let timer: number | undefined
-    const scheduleSave = (): void => {
-      if (timer !== undefined) window.clearTimeout(timer)
-      timer = window.setTimeout(() => {
-        savePublicQueryCache(queryClient)
-      }, WRITE_DEBOUNCE_MS)
-    }
-
     const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-      if (event.type === 'updated' && isPersistablePublicQuery(event.query.queryKey)) {
-        scheduleSave()
+      if (!isPersistablePublicQuery(event.query.queryKey)) return
+      if (
+        event.type === 'removed' ||
+        (event.type === 'updated' &&
+          (event.action.type === 'success' || event.action.type === 'invalidate'))
+      ) {
+        savePublicQueryCache(queryClient)
       }
     })
 
     return () => {
       unsubscribe()
-      if (timer !== undefined) window.clearTimeout(timer)
     }
   }, [queryClient])
 }

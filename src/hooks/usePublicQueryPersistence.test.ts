@@ -111,4 +111,18 @@ describe('usePublicQueryPersistence', () => {
       customSections: [],
     })
   })
+
+  it('omits invalidated queries when saving so reloads refetch fresh data', async () => {
+    const storage = createMemoryStorage()
+    const now = 1_700_000_000_000
+
+    const writer = new QueryClient()
+    writer.setQueryData(queryKeyOf('salon', 'pilot'), validSalon, { updatedAt: now })
+    await writer.invalidateQueries({ queryKey: queryKeyOf('salon'), refetchType: 'none' })
+    savePublicQueryCache(writer, storage, now)
+
+    const reader = new QueryClient()
+    expect(hydratePublicQueryCache(reader, storage, now + 1000)).toBe(0)
+    expect(reader.getQueryData(queryKeyOf('salon', 'pilot'))).toBeUndefined()
+  })
 })
