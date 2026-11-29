@@ -136,7 +136,7 @@ export type BookingEmailInput = {
   lastName: string
   serviceName: string
   durationMinutes: number
-  startAt: Date
+  startAt: Date | null
   status: 'PENDING' | 'CONFIRMED'
   /** Plain token when still known (create / customer manage flows). */
   managementToken?: string | null
@@ -182,7 +182,10 @@ export function isReservationScheduleChange(
   return left.some((id, index) => id !== right[index])
 }
 
-export function buildBookingIcs(input: BookingEmailInput, manageUrl: string | null): string {
+export function buildBookingIcs(
+  input: BookingEmailInput & { startAt: Date },
+  manageUrl: string | null,
+): string {
   const kind = input.kind ?? 'confirmation'
   const isIt = input.locale === 'it'
   const endAt = new Date(input.startAt.getTime() + input.durationMinutes * 60_000)
@@ -290,28 +293,39 @@ function buildBookingEmailHtml(input: BookingEmailInput, manageUrl: string | nul
   const isIt = input.locale === 'it'
   const intlLocale = isIt ? 'it-IT' : 'de-AT'
   const timeZone = input.timeZone ?? 'Europe/Vienna'
-  const endAt = new Date(input.startAt.getTime() + input.durationMinutes * 60_000)
+  const scheduledStartAt = input.startAt
+  const endAt = scheduledStartAt
+    ? new Date(scheduledStartAt.getTime() + input.durationMinutes * 60_000)
+    : null
   const salonName = input.salonName?.trim() || 'SalonFlow'
 
-  const dateFormatted = new Intl.DateTimeFormat(intlLocale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone,
-  }).format(input.startAt)
+  const dateFormatted = scheduledStartAt
+    ? new Intl.DateTimeFormat(intlLocale, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone,
+      }).format(scheduledStartAt)
+    : isIt
+      ? 'Appuntamento su richiesta'
+      : 'Termin auf Anfrage'
 
-  const startTimeFormatted = new Intl.DateTimeFormat(intlLocale, {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone,
-  }).format(input.startAt)
+  const startTimeFormatted = scheduledStartAt
+    ? new Intl.DateTimeFormat(intlLocale, {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone,
+      }).format(scheduledStartAt)
+    : null
 
-  const endTimeFormatted = new Intl.DateTimeFormat(intlLocale, {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone,
-  }).format(endAt)
+  const endTimeFormatted = endAt
+    ? new Intl.DateTimeFormat(intlLocale, {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone,
+      }).format(endAt)
+    : null
 
   const kind = input.kind ?? 'confirmation'
   const isConfirmed = input.status === 'CONFIRMED'
@@ -364,7 +378,7 @@ function buildBookingEmailHtml(input: BookingEmailInput, manageUrl: string | nul
     ? {
         timeSuffix: '',
         services: 'Servizio/i',
-        duration: 'Durata',
+        duration: scheduledStartAt ? 'Durata' : 'Durata stimata',
         durationValue: `${input.durationMinutes} minuti`,
         address: 'Indirizzo',
         notes: 'La tua nota',
@@ -379,7 +393,7 @@ function buildBookingEmailHtml(input: BookingEmailInput, manageUrl: string | nul
     : {
         timeSuffix: ' Uhr',
         services: 'Leistung(en)',
-        duration: 'Dauer',
+        duration: scheduledStartAt ? 'Dauer' : 'Geschätzte Dauer',
         durationValue: `${input.durationMinutes} Minuten`,
         address: 'Adresse',
         notes: 'Ihre Notiz',
@@ -447,9 +461,13 @@ function buildBookingEmailHtml(input: BookingEmailInput, manageUrl: string | nul
               <h1 style="margin:0 0 6px 0;font-family:${palette.headingFontFamily};font-size:22px;line-height:1.25;font-weight:700;color:${palette.primary};">
                 ${escapeHtml(dateFormatted)}
               </h1>
-              <div style="font-size:16px;font-weight:600;color:${palette.accentText};margin-bottom:16px;font-variant-numeric:tabular-nums;">
+              ${
+                startTimeFormatted && endTimeFormatted
+                  ? `<div style="font-size:16px;font-weight:600;color:${palette.accentText};margin-bottom:16px;font-variant-numeric:tabular-nums;">
                 ${escapeHtml(startTimeFormatted)} – ${escapeHtml(endTimeFormatted)}${labels.timeSuffix}
-              </div>
+              </div>`
+                  : `<div style="margin-bottom:12px;"></div>`
+              }
 
               <p style="margin:0 0 22px 0;font-size:15px;line-height:1.55;color:${palette.primary};">
                 ${introText}
@@ -470,9 +488,13 @@ function buildBookingEmailHtml(input: BookingEmailInput, manageUrl: string | nul
 
               ${manageSection}
 
-              <p style="margin:22px 0 0 0;padding:12px 14px;background-color:${palette.canvasBg};border-radius:4px;font-size:13px;line-height:1.5;color:${palette.primary};">
+              ${
+                scheduledStartAt
+                  ? `<p style="margin:22px 0 0 0;padding:12px 14px;background-color:${palette.canvasBg};border-radius:4px;font-size:13px;line-height:1.5;color:${palette.primary};">
                 ${labels.icsHint}
-              </p>
+              </p>`
+                  : ''
+              }
             </td>
           </tr>
           <tr>
@@ -504,28 +526,39 @@ export async function sendBookingLifecycleEmail(input: BookingEmailInput): Promi
   const from = transport.from
   const isIt = input.locale === 'it'
   const timeZone = input.timeZone ?? 'Europe/Vienna'
-  const whenFormatted = new Intl.DateTimeFormat(isIt ? 'it-IT' : 'de-AT', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone,
-  }).format(input.startAt)
+  const scheduledStartAt = input.startAt
+  const whenFormatted = scheduledStartAt
+    ? new Intl.DateTimeFormat(isIt ? 'it-IT' : 'de-AT', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone,
+      }).format(scheduledStartAt)
+    : null
 
   const isConfirmed = input.status === 'CONFIRMED'
-  const subject = isIt
-    ? kind === 'cancelled'
-      ? `${salonName}: Appuntamento annullato del ${whenFormatted}`
-      : kind === 'rescheduled'
-        ? `${salonName}: Appuntamento spostato al ${whenFormatted}`
-        : isConfirmed
-          ? `${salonName}: Conferma appuntamento del ${whenFormatted}`
-          : `${salonName}: Richiesta di appuntamento del ${whenFormatted}`
-    : kind === 'cancelled'
-      ? `${salonName}: Termin storniert am ${whenFormatted}`
-      : kind === 'rescheduled'
-        ? `${salonName}: Termin umgebucht auf ${whenFormatted}`
-        : isConfirmed
-          ? `${salonName}: Terminbestätigung am ${whenFormatted}`
-          : `${salonName}: Terminanfrage am ${whenFormatted}`
+  const subject = whenFormatted
+    ? isIt
+      ? kind === 'cancelled'
+        ? `${salonName}: Appuntamento annullato del ${whenFormatted}`
+        : kind === 'rescheduled'
+          ? `${salonName}: Appuntamento spostato al ${whenFormatted}`
+          : isConfirmed
+            ? `${salonName}: Conferma appuntamento del ${whenFormatted}`
+            : `${salonName}: Richiesta di appuntamento del ${whenFormatted}`
+      : kind === 'cancelled'
+        ? `${salonName}: Termin storniert am ${whenFormatted}`
+        : kind === 'rescheduled'
+          ? `${salonName}: Termin umgebucht auf ${whenFormatted}`
+          : isConfirmed
+            ? `${salonName}: Terminbestätigung am ${whenFormatted}`
+            : `${salonName}: Terminanfrage am ${whenFormatted}`
+    : isIt
+      ? kind === 'cancelled'
+        ? `${salonName}: Richiesta di appuntamento annullata`
+        : `${salonName}: Richiesta di appuntamento ricevuta`
+      : kind === 'cancelled'
+        ? `${salonName}: Terminanfrage storniert`
+        : `${salonName}: Terminanfrage erhalten`
 
   const publicBaseUrl = process.env.PUBLIC_APP_URL?.trim().replace(/\/+$/, '')
   const token = input.managementToken?.trim()
@@ -533,8 +566,10 @@ export async function sendBookingLifecycleEmail(input: BookingEmailInput): Promi
     publicBaseUrl && token ? `${publicBaseUrl}/manage/${encodeURIComponent(token)}` : null
 
   const html = buildBookingEmailHtml({ ...input, kind }, manageUrl)
-  const icsContent = buildBookingIcs({ ...input, kind }, manageUrl)
-  const icsBase64 = Buffer.from(icsContent, 'utf8').toString('base64')
+  const icsContent = scheduledStartAt
+    ? buildBookingIcs({ ...input, startAt: scheduledStartAt, kind }, manageUrl)
+    : null
+  const icsBase64 = icsContent ? Buffer.from(icsContent, 'utf8').toString('base64') : null
   const icsContentType = `text/calendar; charset=utf-8; method=${kind === 'cancelled' ? 'CANCEL' : 'PUBLISH'}`
 
   try {
@@ -547,13 +582,15 @@ export async function sendBookingLifecycleEmail(input: BookingEmailInput): Promi
           to: input.to,
           subject,
           html,
-          attachments: [
-            {
-              filename: 'termin.ics',
-              contentType: icsContentType,
-              content: icsBase64,
-            },
-          ],
+          attachments: icsBase64
+            ? [
+                {
+                  filename: 'termin.ics',
+                  contentType: icsContentType,
+                  content: icsBase64,
+                },
+              ]
+            : [],
         }),
       })
       if (!response.ok) {
@@ -568,13 +605,17 @@ export async function sendBookingLifecycleEmail(input: BookingEmailInput): Promi
         to: input.to,
         subject,
         html,
-        attachments: [
-          {
-            filename: 'termin.ics',
-            content: icsContent,
-            contentType: icsContentType,
-          },
-        ],
+        ...(icsContent
+          ? {
+              attachments: [
+                {
+                  filename: 'termin.ics',
+                  content: icsContent,
+                  contentType: icsContentType,
+                },
+              ],
+            }
+          : {}),
       })
       return
     }
@@ -584,13 +625,17 @@ export async function sendBookingLifecycleEmail(input: BookingEmailInput): Promi
       to: input.to,
       subject,
       html,
-      attachments: [
-        {
-          filename: 'termin.ics',
-          content: Buffer.from(icsContent, 'utf8'),
-          contentType: icsContentType,
-        },
-      ],
+      ...(icsContent
+        ? {
+            attachments: [
+              {
+                filename: 'termin.ics',
+                content: Buffer.from(icsContent, 'utf8'),
+                contentType: icsContentType,
+              },
+            ],
+          }
+        : {}),
     })
     if (response.error) {
       console.error('[email] Resend returned an error:', response.error)

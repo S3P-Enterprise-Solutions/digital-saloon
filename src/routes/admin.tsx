@@ -338,6 +338,12 @@ export const adminPendingRoute = createRoute({
         onConfirmReservation={(reservationId) => {
           actions.confirm.mutate(reservationId)
         }}
+        onScheduleReservation={(reservationId) => {
+          void navigate({
+            to: '/admin/manual',
+            search: { reservationId, from: 'pending' },
+          })
+        }}
         onOpenReservationDetails={(reservationId) => {
           void navigate({
             to: '/admin/reservations/$reservationId',
@@ -614,12 +620,14 @@ export const adminManualRoute = createRoute({
         reservation.serviceIds && reservation.serviceIds.length > 0
           ? reservation.serviceIds
           : [reservation.serviceId]
-      const date = viennaYmdOfIso(reservation.startAt)
-      const time = new Intl.DateTimeFormat('de-AT', {
-        timeZone: 'Europe/Vienna',
-        hour: '2-digit',
-        minute: '2-digit',
-      }).format(new Date(reservation.startAt))
+      const date = reservation.startAt ? viennaYmdOfIso(reservation.startAt) : undefined
+      const time = reservation.startAt
+        ? new Intl.DateTimeFormat('de-AT', {
+            timeZone: 'Europe/Vienna',
+            hour: '2-digit',
+            minute: '2-digit',
+          }).format(new Date(reservation.startAt))
+        : undefined
       void navigate({
         to: '/admin/manual',
         search: {
@@ -627,7 +635,7 @@ export const adminManualRoute = createRoute({
           serviceIds: serializeServiceIds(serviceIds),
           employeeId: reservation.employeeId ?? undefined,
           date,
-          month: `${date.slice(0, 8)}01`,
+          month: date ? `${date.slice(0, 8)}01` : `${viennaTodayYmd().slice(0, 8)}01`,
           time,
           week: search.week ? startOfWeekYmd(search.week) : undefined,
           from: search.from === 'pending' ? 'pending' : undefined,
@@ -680,6 +688,8 @@ export const adminManualRoute = createRoute({
       (selectedDateInVisibleMonth ? monthSlots.isLoading : fallbackDaySlots.isLoading)
 
     const isEdit = editingReservationId !== null
+    const isSchedulingRequest =
+      isEdit && editing.data?.status === 'PENDING' && editing.data?.startAt === null
     const editReady =
       (!isEdit || editing.data != null) &&
       (prefillCustomerId === null || !prefillCustomer.isLoading)
@@ -720,6 +730,8 @@ export const adminManualRoute = createRoute({
       <AdminManualBookingPage
         key={editingReservationId ?? prefillCustomerId ?? 'create'}
         mode={isEdit ? 'edit' : 'create'}
+        isSchedulingRequest={isSchedulingRequest}
+        customerNotes={editing.data?.notes ?? null}
         services={services.data?.filter((service) => service.active)}
         customers={customers.data}
         customerContext={customerContext.data}
@@ -865,7 +877,11 @@ export const adminManualRoute = createRoute({
         onSubmit={(input) => {
           if (isEdit && editingReservationId) {
             actions.updateManual.mutate(
-              { reservationId: editingReservationId, ...input },
+              {
+                reservationId: editingReservationId,
+                ...input,
+                ...(isSchedulingRequest ? { confirm: true } : {}),
+              },
               {
                 onSuccess: (reservation) => {
                   void navigate({

@@ -79,10 +79,14 @@ export const createReservation = onCall({ region: functionsRegion }, async (requ
     throw new HttpsError('invalid-argument', 'Privacy acknowledgement is required.')
   }
 
-  const startAtRaw = requireString(data.startAt, 'startAt')
-  const startAt = new Date(startAtRaw)
-  if (Number.isNaN(startAt.getTime())) {
-    throw new HttpsError('invalid-argument', 'startAt must be an ISO timestamp.')
+  let startAt: Date | null = null
+  if (data.startAt !== undefined && data.startAt !== null && data.startAt !== '') {
+    const startAtRaw = requireString(data.startAt, 'startAt')
+    const parsed = new Date(startAtRaw)
+    if (Number.isNaN(parsed.getTime())) {
+      throw new HttpsError('invalid-argument', 'startAt must be an ISO timestamp.')
+    }
+    startAt = parsed
   }
 
   const { serviceId, serviceIds } = resolveServiceIds(data)
@@ -121,6 +125,9 @@ export const createReservation = onCall({ region: functionsRegion }, async (requ
     throw new HttpsError('failed-precondition', result.message, { reason: result.code })
   }
 
+  const effectiveStartAtIso = result.startAt ?? null
+  const effectiveStartAt = effectiveStartAtIso ? new Date(effectiveStartAtIso) : null
+
   if (!result.reused) {
     await linkReservationToCustomer({
       reservationId: result.reservationId,
@@ -128,10 +135,12 @@ export const createReservation = onCall({ region: functionsRegion }, async (requ
       lastName,
       email,
       phone: requireString(data.phone, 'phone'),
-      startAtIso: startAt.toISOString(),
+      startAtIso: effectiveStartAtIso,
       source: 'ONLINE',
     })
-    await syncReservationToGoogleCalendar(result.reservationId)
+    if (effectiveStartAtIso) {
+      await syncReservationToGoogleCalendar(result.reservationId)
+    }
     await recordActivityLog({
       request,
       action: 'reservation_created',
@@ -141,7 +150,7 @@ export const createReservation = onCall({ region: functionsRegion }, async (requ
         reservationId: result.reservationId,
         status: result.status,
         serviceCount: serviceIds.length,
-        startAt: startAt.toISOString(),
+        startAt: effectiveStartAtIso,
       },
     })
   }
@@ -157,7 +166,7 @@ export const createReservation = onCall({ region: functionsRegion }, async (requ
         lastName,
         serviceName: result.serviceName,
         durationMinutes: result.durationMinutes,
-        startAt,
+        startAt: effectiveStartAt,
         status: result.status,
         managementToken: result.managementToken,
         notes,

@@ -22,6 +22,7 @@ export type ServiceDraft = Pick<
   | 'priceCents'
   | 'priceMaxCents'
   | 'allowedEmployeeIds'
+  | 'requestOnly'
   | 'active'
   | 'sortOrder'
 >
@@ -51,6 +52,8 @@ export type ServiceFormInput = {
   priceMax: string
   /** Optional list of employee UIDs restricted to this service. Empty = any employee. */
   allowedEmployeeIds?: string[]
+  /** When true, customers can only request an unscheduled appointment (no date picker). */
+  requestOnly?: boolean
   active: boolean
 }
 
@@ -64,6 +67,7 @@ export const emptyServiceFormInput: ServiceFormInput = {
   price: '',
   priceMax: '',
   allowedEmployeeIds: [],
+  requestOnly: false,
   active: true,
 }
 
@@ -123,6 +127,7 @@ export function normalizeServiceDocument(raw: Record<string, unknown>): Service 
     priceCents: Number(raw.priceCents),
     ...(priceMaxCents !== undefined ? { priceMaxCents } : {}),
     ...(allowedEmployeeIds && allowedEmployeeIds.length > 0 ? { allowedEmployeeIds } : {}),
+    ...(raw.requestOnly === true ? { requestOnly: true } : {}),
     active: Boolean(raw.active),
     sortOrder:
       typeof raw.sortOrder === 'number' && Number.isFinite(raw.sortOrder)
@@ -204,6 +209,7 @@ export function serviceFormInputOf(service: ServiceDraft): ServiceFormInput {
         ? formatInputPrice(service.priceMaxCents)
         : '',
     allowedEmployeeIds: service.allowedEmployeeIds ?? [],
+    requestOnly: Boolean(service.requestOnly),
     active: service.active,
   }
 }
@@ -326,9 +332,15 @@ export function validateServiceForm(
       priceCents,
       ...(priceMaxCents !== undefined ? { priceMaxCents } : {}),
       ...(allowedEmployeeIds.length > 0 ? { allowedEmployeeIds } : {}),
+      ...(input.requestOnly ? { requestOnly: true } : {}),
       active: input.active,
     },
   }
+}
+
+/** True when at least one selected service requires an unscheduled request-only flow. */
+export function isRequestOnlySelection(services: readonly Pick<Service, 'requestOnly'>[]): boolean {
+  return services.some((service) => service.requestOnly === true)
 }
 
 /** Display order: `sortOrder` ascending, then German name. */

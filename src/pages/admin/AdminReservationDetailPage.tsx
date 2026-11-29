@@ -84,9 +84,18 @@ export const AdminReservationDetailPage: React.FunctionComponent<
               label={t(`status.${reservation.status}` as MessageKey)}
             />
             <Typography sx={{ fontWeight: 600 }}>
-              {reservation.serviceName} · {formatBookedTime(reservation.durationMinutes)}
+              {reservation.serviceName} ·{' '}
+              {reservation.startAt
+                ? formatBookedTime(reservation.durationMinutes)
+                : t('admin.estimatedDuration', {
+                    duration: formatBookedTime(reservation.durationMinutes),
+                  })}
             </Typography>
-            <Typography>{formatViennaDateTime(reservation.startAt, intlLocale)}</Typography>
+            <Typography>
+              {reservation.startAt
+                ? formatViennaDateTime(reservation.startAt, intlLocale)
+                : t('admin.unscheduledTag')}
+            </Typography>
             <Typography>
               {reservation.firstName} {reservation.lastName}
             </Typography>
@@ -114,16 +123,22 @@ export const AdminReservationDetailPage: React.FunctionComponent<
           ) : null}
 
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mt: 3 }}>
-            {reservation.status === 'PENDING' || reservation.status === 'CONFIRMED' ? (
+            {reservation.status === 'PENDING' && reservation.startAt === null ? (
+              <Button variant="contained" disabled={busy} onClick={onEditClick}>
+                {t('admin.scheduleRequest')}
+              </Button>
+            ) : reservation.status === 'PENDING' || reservation.status === 'CONFIRMED' ? (
               <Button variant="outlined" disabled={busy} onClick={onEditClick}>
                 {t('admin.reschedule')}
               </Button>
             ) : null}
             {reservation.status === 'PENDING' ? (
               <>
-                <Button variant="contained" disabled={busy} onClick={onConfirm}>
-                  {t('admin.confirm')}
-                </Button>
+                {reservation.startAt !== null ? (
+                  <Button variant="contained" disabled={busy} onClick={onConfirm}>
+                    {t('admin.confirm')}
+                  </Button>
+                ) : null}
                 <Button
                   color="error"
                   variant="outlined"

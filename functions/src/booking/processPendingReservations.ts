@@ -34,13 +34,17 @@ export async function processPendingReservationsOnce(input?: {
 
   for (const doc of snap.docs) {
     const data = doc.data()
-    const startAt = new Date(String(data.startAt))
+    const hasStartAt = typeof data.startAt === 'string' && data.startAt.trim().length > 0
+    const startAt = hasStartAt ? new Date(data.startAt) : null
     const empId = typeof data.employeeId === 'string' ? data.employeeId : null
-    const lockRef = db
-      .collection('salons')
-      .doc(salonId)
-      .collection('slotLocks')
-      .doc(lockIdForStart(startAt, empId))
+    const lockRef =
+      startAt && !Number.isNaN(startAt.getTime())
+        ? db
+            .collection('salons')
+            .doc(salonId)
+            .collection('slotLocks')
+            .doc(lockIdForStart(startAt, empId))
+        : null
 
     const didExpire = await db.runTransaction(async (tx) => {
       const fresh = await tx.get(doc.ref)
@@ -49,10 +53,10 @@ export async function processPendingReservationsOnce(input?: {
       if (String(data.status) !== 'PENDING') return false
       if (String(data.createdAt) > cutoffIso) return false
 
-      const lockSnap = await tx.get(lockRef)
+      const lockSnap = lockRef ? await tx.get(lockRef) : null
       const updatedAt = now.toISOString()
       tx.update(doc.ref, { status: 'EXPIRED', updatedAt })
-      if (lockSnap.exists && lockSnap.data()?.reservationId === doc.id) {
+      if (lockRef && lockSnap?.exists && lockSnap.data()?.reservationId === doc.id) {
         tx.delete(lockRef)
       }
       return true

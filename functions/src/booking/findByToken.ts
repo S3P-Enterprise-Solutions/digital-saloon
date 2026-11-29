@@ -31,10 +31,11 @@ export type PublicReservationView = {
   serviceName: string
   durationMinutes: number
   priceCents: number
-  startAt: string
-  endAt: string
+  startAt: string | null
+  endAt: string | null
   status: string
   source: string
+  notes: string | null
 }
 
 export function toPublicReservationView(doc: {
@@ -52,9 +53,10 @@ export function toPublicReservationView(doc: {
     serviceName: String(data.serviceName ?? ''),
     durationMinutes: Number(data.durationMinutes ?? 0),
     priceCents: Number(data.priceCents ?? 0),
-    startAt: String(data.startAt ?? ''),
-    endAt: String(data.endAt ?? ''),
+    startAt: typeof data.startAt === 'string' && data.startAt.trim() ? data.startAt : null,
+    endAt: typeof data.endAt === 'string' && data.endAt.trim() ? data.endAt : null,
     status: String(data.status ?? ''),
     source: String(data.source ?? ''),
+    notes: typeof data.notes === 'string' && data.notes.trim() ? data.notes : null,
   }
 }

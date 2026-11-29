@@ -60,13 +60,17 @@ export const BookingConfirmedPage: React.FunctionComponent<BookingConfirmedPageP
           {pending ? t('confirmed.pendingTitle') : t('confirmed.confirmedTitle')}
         </Typography>
         <Typography sx={{ fontSize: '1.05rem', color: 'text.primary', mb: 2 }}>
-          {pending ? t('confirmed.pendingBody') : t('confirmed.confirmedBody')}
+          {pending
+            ? startAt
+              ? t('confirmed.pendingBody')
+              : t('confirmed.requestPendingBody')
+            : t('confirmed.confirmedBody')}
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
           {t('confirmed.emailSentNote')}
         </Typography>
 
-        {serviceName && startAt ? (
+        {serviceName ? (
           <Box
             sx={{
               bgcolor: brand.stone,
@@ -79,7 +83,7 @@ export const BookingConfirmedPage: React.FunctionComponent<BookingConfirmedPageP
           >
             <Typography sx={{ fontWeight: 600 }}>{serviceName}</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              {formatViennaDateTime(startAt, intlLocale)}
+              {startAt ? formatViennaDateTime(startAt, intlLocale) : t('manage.unscheduledDate')}
             </Typography>
           </Box>
         ) : null}

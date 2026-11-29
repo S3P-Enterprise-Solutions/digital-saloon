@@ -6,7 +6,7 @@ import { bookingFailureOf } from '../data/bookingApi'
 import { addMonths, viennaTodayYmd, weekStartMondayYmd } from '../data/bookingCalendar'
 import { optionalSearchParam } from '../data/schemas'
 import { parseSelectedServiceIds, serializeServiceIds } from '../data/serviceSelection'
-import { localizedServiceName } from '../data/serviceForm'
+import { isRequestOnlySelection, localizedServiceName } from '../data/serviceForm'
 import { useActiveServices } from '../hooks/useActiveServices'
 import { isEmployeeManagementEnabled } from '../brands/employeeManagement'
 import { useListBookableEmployees } from '../hooks/useListBookableEmployees'
@@ -74,15 +74,16 @@ export const bookRoute = createRoute({
     const rangeTo = addMonths(today, 2)
 
     const selectedEmployeeId = search.employeeId ?? null
+    const isRequestOnly = isRequestOnlySelection(selectedServices)
 
     const rangeSlots = useAvailableSlots({
-      serviceIds: step === 2 ? selectedServiceIds : [],
+      serviceIds: step === 2 && !isRequestOnly ? selectedServiceIds : [],
       employeeId: selectedEmployeeId,
-      fromDateYmd: step === 2 && selectedServiceIds.length > 0 ? rangeFrom : null,
-      toDateYmd: step === 2 && selectedServiceIds.length > 0 ? rangeTo : null,
+      fromDateYmd: step === 2 && !isRequestOnly && selectedServiceIds.length > 0 ? rangeFrom : null,
+      toDateYmd: step === 2 && !isRequestOnly && selectedServiceIds.length > 0 ? rangeTo : null,
     })
 
-    const attemptKey = `${selectedServiceIds.join(',')}|${search.startAt ?? ''}`
+    const attemptKey = `${selectedServiceIds.join(',')}|${isRequestOnly ? 'request' : (search.startAt ?? '')}`
     const idempotencyKey = useMemo(() => {
       void attemptKey
       return typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -123,8 +124,11 @@ export const bookRoute = createRoute({
         rangeError={rangeSlots.isError}
         isSubmitting={create.isPending}
         submitFailure={
-          // Only for the slot that failed: picking another time clears the message.
-          create.isError && create.variables?.startAt === search.startAt
+          // Only for the slot/request that failed: picking another time clears the message.
+          create.isError &&
+          (isRequestOnly
+            ? create.variables?.startAt === null
+            : create.variables?.startAt === search.startAt)
             ? bookingFailureOf(create.error)
             : null
         }
@@ -158,7 +162,7 @@ export const bookRoute = createRoute({
               serviceIds: serializeServiceIds(selectedServiceIds),
               employeeId: selectedEmployeeId ?? undefined,
               step: '2',
-              date: search.date,
+              date: isRequestOnly ? undefined : search.date,
               startAt: undefined,
               week: weekAnchorYmd,
               month: monthAnchorYmd,
@@ -248,13 +252,15 @@ export const bookRoute = createRoute({
           })
         }}
         onSubmit={(input) => {
-          if (selectedServiceIds.length === 0 || !search.startAt) return
+          if (selectedServiceIds.length === 0) return
+          if (!isRequestOnly && !search.startAt) return
+          const submittedStartAt = isRequestOnly ? null : search.startAt!
           create.mutate(
             {
               serviceId: selectedServiceIds[0]!,
               serviceIds: selectedServiceIds,
               ...(selectedEmployeeId ? { employeeId: selectedEmployeeId } : {}),
-              startAt: search.startAt,
+              startAt: submittedStartAt,
               firstName: input.firstName,
               lastName: input.lastName,
               phone: input.phone,
@@ -280,7 +286,7 @@ export const bookRoute = createRoute({
                     token: result.managementToken,
                     status: result.status,
                     serviceName: combinedName,
-                    startAt: search.startAt!,
+                    startAt: submittedStartAt ?? '',
                   },
                 })
               },

@@ -46,6 +46,7 @@ export const ManageReservationPage: React.FunctionComponent<ManageReservationPag
 }) => {
   const { t, intlLocale } = useLocale()
   const canChange = reservation?.status === 'PENDING' || reservation?.status === 'CONFIRMED'
+  const isScheduled = Boolean(reservation?.startAt)
   const rescheduleByDate = slotsByDate(rescheduleSlots ?? [])
   const rescheduleDates = Array.from(rescheduleByDate.keys()).sort()
 
@@ -65,7 +66,16 @@ export const ManageReservationPage: React.FunctionComponent<ManageReservationPag
         <Paper sx={{ p: 3 }}>
           <Stack spacing={1}>
             <Typography sx={{ fontWeight: 600 }}>{reservation.serviceName}</Typography>
-            <Typography>{formatViennaDateTime(reservation.startAt, intlLocale)}</Typography>
+            <Typography>
+              {reservation.startAt
+                ? formatViennaDateTime(reservation.startAt, intlLocale)
+                : t('manage.unscheduledDate')}
+            </Typography>
+            {!reservation.startAt ? (
+              <Typography variant="body2" color="text.secondary">
+                {t('manage.estimatedDuration', { minutes: reservation.durationMinutes })}
+              </Typography>
+            ) : null}
             <Typography>
               {reservation.firstName} {reservation.lastName} · {reservation.phone}
             </Typography>
@@ -82,13 +92,15 @@ export const ManageReservationPage: React.FunctionComponent<ManageReservationPag
 
           {canChange ? (
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mt: 3 }}>
-              <Button
-                variant="outlined"
-                onClick={onToggleReschedule}
-                disabled={cancelPending || reschedulePending}
-              >
-                {showReschedule ? t('manage.cancelReschedule') : t('manage.reschedule')}
-              </Button>
+              {isScheduled ? (
+                <Button
+                  variant="outlined"
+                  onClick={onToggleReschedule}
+                  disabled={cancelPending || reschedulePending}
+                >
+                  {showReschedule ? t('manage.cancelReschedule') : t('manage.reschedule')}
+                </Button>
+              ) : null}
               <Button
                 color="error"
                 variant="outlined"
@@ -109,7 +121,7 @@ export const ManageReservationPage: React.FunctionComponent<ManageReservationPag
         </Paper>
       ) : null}
 
-      {showReschedule && canChange ? (
+      {showReschedule && canChange && isScheduled ? (
         <Paper sx={{ p: 3 }}>
           <Typography variant="h2" sx={{ fontSize: '1.2rem', mb: 2 }}>
             {t('manage.pickTime')}

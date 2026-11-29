@@ -555,6 +555,14 @@ export async function syncReservationToGoogleCalendar(
     }
 
     if (status !== 'PENDING' && status !== 'CONFIRMED' && status !== 'COMPLETED') return
+    if (
+      typeof data.startAt !== 'string' ||
+      !data.startAt.trim() ||
+      typeof data.endAt !== 'string' ||
+      !data.endAt.trim()
+    ) {
+      return
+    }
 
     const timeZone = await loadSalonTimezone(db, salonId)
     const payload = reservationToGoogleEvent({

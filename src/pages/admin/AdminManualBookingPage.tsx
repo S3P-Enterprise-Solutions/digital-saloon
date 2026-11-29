@@ -42,6 +42,10 @@ export type AdminManualBookingInitialCustomer = {
 
 export type AdminManualBookingPageProps = {
   mode: 'create' | 'edit'
+  /** True when assigning date, time, and final duration to an unscheduled customer request. */
+  isSchedulingRequest?: boolean
+  /** Wishes and notes submitted by the customer (shown as reference while scheduling). */
+  customerNotes?: string | null
   services: ServiceWithId[] | undefined
   customers?: Customer[]
   customerContext?: CustomerContextResponse
@@ -93,6 +97,8 @@ export type AdminManualBookingPageProps = {
 
 export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingPageProps> = ({
   mode,
+  isSchedulingRequest = false,
+  customerNotes = null,
   services,
   customers,
   customerContext,
@@ -146,9 +152,9 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
     pickedStartAt ??
     preferredMatchStartAt ??
     (mode === 'edit' ? preferredStartAt : null) ??
-    (mode === 'create' ? nextFreeStartAt : null)
+    (mode === 'create' || isSchedulingRequest ? nextFreeStartAt : null)
   const showsNextFreeSuggestion =
-    mode === 'create' &&
+    (mode === 'create' || isSchedulingRequest) &&
     startAt !== null &&
     nextFreeStartAt !== null &&
     startAt === nextFreeStartAt &&
@@ -233,15 +239,34 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
     <Stack spacing={3}>
       <Paper sx={{ p: 3 }}>
         <Typography variant="h1" gutterBottom>
-          {mode === 'edit' ? t('admin.editReservationTitle') : t('admin.manualTitle')}
+          {isSchedulingRequest
+            ? t('admin.scheduleRequestTitle')
+            : mode === 'edit'
+              ? t('admin.editReservationTitle')
+              : t('admin.manualTitle')}
         </Typography>
         <Typography color="text.secondary">
-          {mode === 'edit' ? t('admin.editReservationSubtitle') : t('admin.manualSubtitle')}
+          {isSchedulingRequest
+            ? t('admin.scheduleRequestSubtitle')
+            : mode === 'edit'
+              ? t('admin.editReservationSubtitle')
+              : t('admin.manualSubtitle')}
         </Typography>
         <Button onClick={onBackClick} sx={{ mt: 2 }}>
           {t('admin.back')}
         </Button>
       </Paper>
+
+      {customerNotes ? (
+        <Alert severity="info">
+          <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+            {t('admin.customerRequestNotes')}
+          </Typography>
+          <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
+            {customerNotes}
+          </Typography>
+        </Alert>
+      ) : null}
 
       <Paper sx={{ p: 3 }}>
         <Stack spacing={2}>
@@ -629,9 +654,11 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
           >
             {isSubmitting
               ? t('admin.saving')
-              : mode === 'edit'
-                ? t('admin.saveReservation')
-                : t('admin.createReservation')}
+              : isSchedulingRequest
+                ? t('admin.scheduleAndConfirm')
+                : mode === 'edit'
+                  ? t('admin.saveReservation')
+                  : t('admin.createReservation')}
           </Button>
         </Stack>
       </Paper>

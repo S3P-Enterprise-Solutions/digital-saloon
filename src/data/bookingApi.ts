@@ -25,10 +25,11 @@ export type PublicReservation = {
   serviceName: string
   durationMinutes: number
   priceCents: number
-  startAt: string
-  endAt: string
+  startAt: string | null
+  endAt: string | null
   status: string
   source: string
+  notes?: string | null
 }
 
 export async function fetchAvailableSlots(input: {
@@ -79,7 +80,7 @@ export async function submitOnlineReservation(input: {
   serviceId: string
   serviceIds: string[]
   employeeId?: string | null
-  startAt: string
+  startAt: string | null
   firstName: string
   lastName: string
   phone: string
