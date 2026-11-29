@@ -5,7 +5,11 @@ import { assertAdmin } from '../authz'
 import { functionsRegion, getSalonId } from '../config'
 import { linkReservationToCustomer } from '../customers/store'
 import { isObject } from '../schemas'
-import { notifyCustomerCancelled, notifyCustomerRescheduled } from './customerNotify'
+import {
+  notifyCustomerCancelled,
+  notifyCustomerConfirmed,
+  notifyCustomerRescheduled,
+} from './customerNotify'
 import { toPublicReservationView } from './findByToken'
 import { syncReservationToGoogleCalendar } from '../googleCalendar/sync'
 import { recordActivityLog } from '../logging/activityLog'
@@ -45,8 +49,15 @@ export const confirmReservation = onCall({ region: functionsRegion }, async (req
   if (!isObject(request.data)) throw new HttpsError('invalid-argument', 'Invalid payload.')
   const reservationId = requireReservationId(request.data)
   const { db, ref, snap } = await loadReservation(reservationId)
-  if (String(snap.data()?.status) !== 'PENDING') {
+  const snapData = snap.data()
+  if (String(snapData?.status) !== 'PENDING') {
     throw new HttpsError('failed-precondition', 'Only pending reservations can be confirmed.')
+  }
+  if (typeof snapData?.startAt !== 'string' || snapData.startAt.trim().length === 0) {
+    throw new HttpsError(
+      'failed-precondition',
+      'An unscheduled request must be assigned a date and time before confirming.',
+    )
   }
   const updatedAt = new Date().toISOString()
 
@@ -81,22 +92,28 @@ export const declineReservation = onCall({ region: functionsRegion }, async (req
     throw new HttpsError('failed-precondition', 'Only pending reservations can be declined.')
   }
 
-  const startAt = new Date(String(snap.data()?.startAt))
-  const empId = typeof snap.data()?.employeeId === 'string' ? snap.data()?.employeeId : null
-  const lockRef = db
-    .collection('salons')
-    .doc(salonId)
-    .collection('slotLocks')
-    .doc(lockIdForStart(startAt, empId))
+  const declineData = snap.data() ?? {}
+  const hasDeclineStartAt =
+    typeof declineData.startAt === 'string' && declineData.startAt.trim().length > 0
+  const startAt = hasDeclineStartAt ? new Date(declineData.startAt as string) : null
+  const empId = typeof declineData.employeeId === 'string' ? declineData.employeeId : null
+  const lockRef =
+    startAt && !Number.isNaN(startAt.getTime())
+      ? db
+          .collection('salons')
+          .doc(salonId)
+          .collection('slotLocks')
+          .doc(lockIdForStart(startAt, empId))
+      : null
   const updatedAt = new Date().toISOString()
 
   await db.runTransaction(async (tx) => {
     const fresh = await tx.get(ref)
-    const lockSnap = await tx.get(lockRef)
+    const lockSnap = lockRef ? await tx.get(lockRef) : null
     if (!fresh.exists) throw new Error('NOT_FOUND')
     if (String(fresh.data()?.status) !== 'PENDING') throw new Error('INACTIVE')
     tx.update(ref, { status: 'DECLINED', updatedAt })
-    if (lockSnap.exists && lockSnap.data()?.reservationId === reservationId) {
+    if (lockRef && lockSnap?.exists && lockSnap.data()?.reservationId === reservationId) {
       tx.delete(lockRef)
     }
   })
@@ -126,22 +143,27 @@ export const adminCancelReservation = onCall({ region: functionsRegion }, async 
     throw new HttpsError('failed-precondition', 'Reservation cannot be cancelled.')
   }
 
-  const startAt = new Date(String(beforeData.startAt))
+  const hasCancelStartAt =
+    typeof beforeData.startAt === 'string' && beforeData.startAt.trim().length > 0
+  const startAt = hasCancelStartAt ? new Date(beforeData.startAt as string) : null
   const empId = typeof beforeData.employeeId === 'string' ? beforeData.employeeId : null
-  const lockRef = db
-    .collection('salons')
-    .doc(salonId)
-    .collection('slotLocks')
-    .doc(lockIdForStart(startAt, empId))
+  const lockRef =
+    startAt && !Number.isNaN(startAt.getTime())
+      ? db
+          .collection('salons')
+          .doc(salonId)
+          .collection('slotLocks')
+          .doc(lockIdForStart(startAt, empId))
+      : null
   const updatedAt = new Date().toISOString()
 
   await db.runTransaction(async (tx) => {
     const fresh = await tx.get(ref)
-    const lockSnap = await tx.get(lockRef)
+    const lockSnap = lockRef ? await tx.get(lockRef) : null
     if (!fresh.exists) throw new Error('NOT_FOUND')
     if (!ACTIVE.has(String(fresh.data()?.status))) throw new Error('INACTIVE')
     tx.update(ref, { status: 'CANCELLED', updatedAt })
-    if (lockSnap.exists && lockSnap.data()?.reservationId === reservationId) {
+    if (lockRef && lockSnap?.exists && lockSnap.data()?.reservationId === reservationId) {
       tx.delete(lockRef)
     }
   })
@@ -285,6 +307,7 @@ export const adminUpdateReservation = onCall({ region: functionsRegion }, async 
         typeof request.data.internalNote === 'string' && request.data.internalNote.trim().length > 0
           ? request.data.internalNote.trim()
           : null,
+      confirmIfPending: request.data.confirm === true,
       enforceAdvanceRestrictions: false,
     },
     db,
@@ -323,11 +346,23 @@ export const adminUpdateReservation = onCall({ region: functionsRegion }, async 
     db,
     salonId,
   })
-  await notifyCustomerRescheduled({
-    reservationId,
-    before: beforeData,
-    after: afterData,
-    salon,
-  })
+  const wasUnscheduled =
+    typeof beforeData.startAt !== 'string' || beforeData.startAt.trim().length === 0
+  if (wasUnscheduled) {
+    if (afterData.status === 'CONFIRMED') {
+      await notifyCustomerConfirmed({
+        reservationId,
+        data: afterData,
+        salon,
+      })
+    }
+  } else {
+    await notifyCustomerRescheduled({
+      reservationId,
+      before: beforeData,
+      after: afterData,
+      salon,
+    })
+  }
   return { reservation: viewOf(after) }
 })

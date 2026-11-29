@@ -34,7 +34,11 @@ export async function processPendingReservationsOnce(input?: {
 
   for (const doc of snap.docs) {
     const data = doc.data()
-    const startAt = new Date(String(data.startAt))
+    const hasStartAt = typeof data.startAt === 'string' && data.startAt.trim().length > 0
+    // Unscheduled request-only inquiries hold no slot lock and must not be silently auto-expired.
+    if (!hasStartAt) continue
+    const startAt = new Date(data.startAt as string)
+    if (Number.isNaN(startAt.getTime())) continue
     const empId = typeof data.employeeId === 'string' ? data.employeeId : null
     const lockRef = db
       .collection('salons')
@@ -45,9 +49,12 @@ export async function processPendingReservationsOnce(input?: {
     const didExpire = await db.runTransaction(async (tx) => {
       const fresh = await tx.get(doc.ref)
       if (!fresh.exists) return false
-      const data = fresh.data()!
-      if (String(data.status) !== 'PENDING') return false
-      if (String(data.createdAt) > cutoffIso) return false
+      const freshData = fresh.data()!
+      if (String(freshData.status) !== 'PENDING') return false
+      if (typeof freshData.startAt !== 'string' || freshData.startAt.trim().length === 0) {
+        return false
+      }
+      if (String(freshData.createdAt) > cutoffIso) return false
 
       const lockSnap = await tx.get(lockRef)
       const updatedAt = now.toISOString()

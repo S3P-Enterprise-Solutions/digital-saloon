@@ -57,23 +57,28 @@ export const cancelReservation = onCall({ region: functionsRegion }, async (requ
     throw new HttpsError('failed-precondition', 'Reservation cannot be cancelled.')
   }
 
-  const startAt = new Date(String(beforeData.startAt))
+  const hasCancelStartAt =
+    typeof beforeData.startAt === 'string' && beforeData.startAt.trim().length > 0
+  const startAt = hasCancelStartAt ? new Date(beforeData.startAt as string) : null
   const cancelEmpId = typeof beforeData.employeeId === 'string' ? beforeData.employeeId : null
-  const lockRef = db
-    .collection('salons')
-    .doc(salonId)
-    .collection('slotLocks')
-    .doc(lockIdForStart(startAt, cancelEmpId))
+  const lockRef =
+    startAt && !Number.isNaN(startAt.getTime())
+      ? db
+          .collection('salons')
+          .doc(salonId)
+          .collection('slotLocks')
+          .doc(lockIdForStart(startAt, cancelEmpId))
+      : null
   const updatedAt = new Date().toISOString()
 
   await db.runTransaction(async (tx) => {
     const fresh = await tx.get(doc.ref)
-    const lockSnap = await tx.get(lockRef)
+    const lockSnap = lockRef ? await tx.get(lockRef) : null
     if (!fresh.exists) throw new Error('NOT_FOUND')
     const status = String(fresh.data()?.status)
     if (!ACTIVE.has(status)) throw new Error('INACTIVE')
     tx.update(doc.ref, { status: 'CANCELLED', updatedAt })
-    if (lockSnap.exists && lockSnap.data()?.reservationId === doc.id) {
+    if (lockRef && lockSnap?.exists && lockSnap.data()?.reservationId === doc.id) {
       tx.delete(lockRef)
     }
   })
@@ -127,6 +132,12 @@ export const rescheduleReservation = onCall({ region: functionsRegion }, async (
   const beforeData = doc.data()
   if (!ACTIVE.has(String(beforeData.status))) {
     throw new HttpsError('failed-precondition', 'Reservation cannot be rescheduled.')
+  }
+  if (typeof beforeData.startAt !== 'string' || beforeData.startAt.trim().length === 0) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Unscheduled requests cannot be rescheduled online.',
+    )
   }
 
   const durationMinutes = Number(beforeData.durationMinutes)

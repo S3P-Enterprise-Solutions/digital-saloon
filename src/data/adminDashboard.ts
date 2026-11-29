@@ -44,7 +44,12 @@ export function summarizeDashboard(
   const localYmd = (iso: string): string => todayYmdInTimeZone(timeZone, new Date(iso))
   const next7End = addCalendarDays(todayYmd, 7)
   const windowEnd = addCalendarDays(todayYmd, dashboardWindowDays)
-  const sorted = [...reservations].sort((a, b) => a.startAt.localeCompare(b.startAt))
+  const sorted = [...reservations].sort((a, b) => {
+    if (a.startAt === null && b.startAt === null) return a.createdAt.localeCompare(b.createdAt)
+    if (a.startAt === null) return -1
+    if (b.startAt === null) return 1
+    return a.startAt.localeCompare(b.startAt)
+  })
 
   const today: ReservationWithId[] = []
   const pending: ReservationWithId[] = []
@@ -53,6 +58,10 @@ export function summarizeDashboard(
   let next7DaysRevenueCents = 0
 
   for (const reservation of sorted) {
+    if (reservation.startAt === null) {
+      if (reservation.status === 'PENDING') pending.push(reservation)
+      continue
+    }
     const ymd = localYmd(reservation.startAt)
     if (ymd < todayYmd || ymd >= windowEnd) continue
 

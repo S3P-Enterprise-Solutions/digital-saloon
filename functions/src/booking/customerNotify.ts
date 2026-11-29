@@ -21,6 +21,10 @@ function baseInput(
   extras: Partial<BookingEmailInput> = {},
 ): BookingEmailInput {
   const status = data.status === 'PENDING' ? 'PENDING' : 'CONFIRMED'
+  const startAt =
+    typeof data.startAt === 'string' && data.startAt.trim().length > 0
+      ? new Date(data.startAt)
+      : null
   return {
     kind: 'confirmation',
     reservationId,
@@ -29,7 +33,7 @@ function baseInput(
     lastName: String(data.lastName ?? ''),
     serviceName: String(data.serviceName ?? ''),
     durationMinutes: Number(data.durationMinutes ?? 0),
-    startAt: new Date(String(data.startAt)),
+    startAt: startAt && !Number.isNaN(startAt.getTime()) ? startAt : null,
     status,
     managementToken: null,
     notes: data.notes == null || data.notes === '' ? null : String(data.notes),
@@ -40,6 +44,24 @@ function baseInput(
     salonPhone: salon.salonPhone,
     ...extras,
   }
+}
+
+/** Confirmation mail when an unscheduled request is assigned a time and confirmed by staff. */
+export async function notifyCustomerConfirmed(input: {
+  reservationId: string
+  data: ReservationFields
+  salon: Pick<SalonContext, 'salonName' | 'salonAddress' | 'salonPhone' | 'timeZone'>
+  managementToken?: string | null
+}): Promise<void> {
+  const to = customerEmailOf(input.data)
+  if (!to) return
+  await sendBookingLifecycleEmail(
+    baseInput(input.reservationId, input.data, to, input.salon, {
+      kind: 'confirmation',
+      status: 'CONFIRMED',
+      managementToken: input.managementToken ?? null,
+    }),
+  )
 }
 
 /** Cancel mail only when a customer email is present. Awaited fully so delivery is not raced. */
@@ -71,6 +93,9 @@ export async function notifyCustomerRescheduled(input: {
   salon: Pick<SalonContext, 'salonName' | 'salonAddress' | 'salonPhone' | 'timeZone'>
   managementToken?: string | null
 }): Promise<boolean> {
+  if (typeof input.before.startAt !== 'string' || input.before.startAt.trim().length === 0) {
+    return false
+  }
   const changed = isReservationScheduleChange(
     {
       startAt: String(input.before.startAt ?? ''),

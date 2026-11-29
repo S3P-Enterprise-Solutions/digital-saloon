@@ -251,6 +251,7 @@ export function affectedReservations(
 ): ReservationWithId[] {
   return reservations.filter((reservation) => {
     if (!blockingStatuses.has(reservation.status)) return false
+    if (reservation.startAt === null || reservation.endAt === null) return false
     const start = zonedDateAndMinute(reservation.startAt, timeZone)
     const end = zonedDateAndMinute(reservation.endAt, timeZone)
     const endMinute = end.dateYmd === start.dateYmd ? end.minute : endOfDayMinute

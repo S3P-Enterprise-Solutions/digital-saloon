@@ -113,6 +113,8 @@ export async function updateManualReservationAdmin(input: {
   phone: string
   email: string | null
   internalNote: string | null
+  /** When true, transitions a PENDING reservation to CONFIRMED upon saving. */
+  confirm?: boolean
 }): Promise<PublicReservation> {
   const serviceIds = Array.from(new Set(input.serviceIds.map((id) => id.trim()).filter(Boolean)))
   if (serviceIds.length === 0) {

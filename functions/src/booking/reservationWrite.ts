@@ -40,7 +40,7 @@ export type CreateReservationInput = {
   serviceId: string
   serviceIds?: string[]
   employeeId?: string | null
-  startAt: Date
+  startAt: Date | null
   /** Admin-only override for individualized appointments (e.g. colouring). */
   durationMinutesOverride?: number | null
   source: 'ONLINE' | 'MANUAL'
@@ -58,6 +58,7 @@ export type CreateReservationResult =
       status: 'PENDING' | 'CONFIRMED'
       managementToken: string | null
       reused: boolean
+      startAt?: string | null
       serviceName?: string
       durationMinutes?: number
       timeZone?: string
@@ -148,6 +149,7 @@ type ResolvedBookingServices =
       serviceName: string
       durationMinutes: number
       priceCents: number
+      requestOnly: boolean
       serviceAllowedEmployees: ReadonlyArray<readonly string[]>
     }
   | { ok: false; code: 'NOT_FOUND' | 'SERVICE_INACTIVE'; message: string }
@@ -179,6 +181,7 @@ async function loadActiveServicesForBooking(
 
   let durationMinutes = 0
   let priceCents = 0
+  let requestOnly = false
   const labels: string[] = []
   const serviceAllowedEmployees: string[][] = []
 
@@ -189,6 +192,9 @@ async function loadActiveServicesForBooking(
     const data = snap.data()!
     if (!data.active) {
       return { ok: false, code: 'SERVICE_INACTIVE', message: 'Service is not active.' }
+    }
+    if (data.requestOnly === true) {
+      requestOnly = true
     }
     const minDuration = Number(data.durationMinutes)
     const maxDuration = Number(data.durationMaxMinutes ?? minDuration)
@@ -208,6 +214,7 @@ async function loadActiveServicesForBooking(
     serviceName: labels.join(' + '),
     durationMinutes,
     priceCents,
+    requestOnly,
     serviceAllowedEmployees,
   }
 }
@@ -241,11 +248,16 @@ export async function createReservationTransactional(
     priceCents,
     serviceName,
     serviceIds,
+    requestOnly,
     serviceAllowedEmployees,
   } = resolvedServices
   const durationMinutes =
     parseDurationOverride(input.durationMinutesOverride) ?? defaultDurationMinutes
-  const endAt = new Date(input.startAt.getTime() + durationMinutes * 60_000)
+  const isUnscheduledRequest = input.source === 'ONLINE' && requestOnly
+
+  if (!isUnscheduledRequest && input.startAt === null) {
+    return { ok: false, code: 'UNAVAILABLE', message: 'Timeslot is required.' }
+  }
 
   if (input.idempotencyKey) {
     const existing = await db
@@ -257,12 +269,17 @@ export async function createReservationTransactional(
       .get()
     if (!existing.empty) {
       const doc = existing.docs[0]
+      const existingData = doc.data()
       return {
         ok: true,
         reservationId: doc.id,
-        status: doc.data().status === 'PENDING' ? 'PENDING' : 'CONFIRMED',
+        status: existingData.status === 'PENDING' ? 'PENDING' : 'CONFIRMED',
         managementToken: null,
         reused: true,
+        startAt:
+          typeof existingData.startAt === 'string' && existingData.startAt.trim()
+            ? existingData.startAt
+            : null,
       }
     }
   }
@@ -279,6 +296,65 @@ export async function createReservationTransactional(
   if (!bookingTargets.ok) {
     return bookingTargets
   }
+
+  const reservationRef = db
+    .collection('salons')
+    .doc(context.salonId)
+    .collection('reservations')
+    .doc()
+  const managementToken = randomBytes(32).toString('base64url')
+  const managementTokenHash = hashManagementToken(managementToken)
+  const createdAt = now.toISOString()
+
+  if (isUnscheduledRequest) {
+    const requestedEmployee =
+      requestedEmployeeId !== null
+        ? (bookingTargets.candidates.find((emp) => emp.id === requestedEmployeeId) ?? null)
+        : null
+
+    await reservationRef.set({
+      firstName: input.firstName,
+      lastName: input.lastName,
+      phone: input.phone,
+      email: input.email,
+      notes: input.notes ?? null,
+      serviceId: serviceIds[0],
+      serviceIds,
+      serviceName,
+      durationMinutes,
+      priceCents,
+      employeeId: requestedEmployee?.id ?? null,
+      employeeName: requestedEmployee?.displayName ?? null,
+      startAt: null,
+      endAt: null,
+      status: 'PENDING',
+      source: input.source,
+      managementTokenHash,
+      internalNote: input.internalNote,
+      idempotencyKey: input.idempotencyKey,
+      createdAt,
+      updatedAt: createdAt,
+    })
+
+    return {
+      ok: true,
+      reservationId: reservationRef.id,
+      status: 'PENDING',
+      managementToken,
+      reused: false,
+      startAt: null,
+      serviceName,
+      durationMinutes,
+      timeZone: context.timeZone,
+      salonName: context.salonName,
+      salonAddress: context.salonAddress,
+      salonPhone: context.salonPhone,
+    }
+  }
+
+  const scheduledStartAt = input.startAt!
+  const endAt = new Date(scheduledStartAt.getTime() + durationMinutes * 60_000)
+
   if (bookingTargets.featureEnabled && bookingTargets.employeeIds.length === 0) {
     return { ok: false, code: 'UNAVAILABLE', message: 'Timeslot is not available.' }
   }
@@ -295,25 +371,17 @@ export async function createReservationTransactional(
     )
   }
 
-  const reservationRef = db
-    .collection('salons')
-    .doc(context.salonId)
-    .collection('reservations')
-    .doc()
   const slotLocksCol = db.collection('salons').doc(context.salonId).collection('slotLocks')
 
-  const managementToken = randomBytes(32).toString('base64url')
-  const managementTokenHash = hashManagementToken(managementToken)
   const status =
     input.source === 'MANUAL' || context.settings.confirmationMode === 'AUTOMATIC'
       ? 'CONFIRMED'
       : 'PENDING'
-  const createdAt = now.toISOString()
 
   try {
     await db.runTransaction(async (tx) => {
       const lockRefs = candidateEmployees.map((emp) =>
-        slotLocksCol.doc(lockIdForStart(input.startAt, emp?.id ?? null)),
+        slotLocksCol.doc(lockIdForStart(scheduledStartAt, emp?.id ?? null)),
       )
       const lockSnaps = await Promise.all(lockRefs.map((ref) => tx.get(ref)))
 
@@ -330,7 +398,7 @@ export async function createReservationTransactional(
           if (data[DEMO_RESERVATION_FLAG] === true) return false
           if (data.status !== 'PENDING' && data.status !== 'CONFIRMED') return false
           const existingEnd = new Date(String(data.endAt))
-          return existingEnd.getTime() > input.startAt.getTime()
+          return existingEnd.getTime() > scheduledStartAt.getTime()
         })
         .map((doc) => ({
           employeeId: typeof doc.data().employeeId === 'string' ? doc.data().employeeId : null,
@@ -346,7 +414,7 @@ export async function createReservationTransactional(
           .where('startAt', '<', endAt.toISOString()),
       )
       const overlappingBlocks = blocksSnap.docs
-        .filter((doc) => new Date(String(doc.data().endAt)).getTime() > input.startAt.getTime())
+        .filter((doc) => new Date(String(doc.data().endAt)).getTime() > scheduledStartAt.getTime())
         .map((doc) => ({
           employeeId: typeof doc.data().employeeId === 'string' ? doc.data().employeeId : null,
           startAt: new Date(String(doc.data().startAt)),
@@ -371,7 +439,7 @@ export async function createReservationTransactional(
         const employeeEnvelope =
           bookingTargets.featureEnabled && empId ? envelopeCache.get(empId) : undefined
         const available = isSlotAvailable({
-          startAt: input.startAt,
+          startAt: scheduledStartAt,
           durationMinutes,
           timeZone: context.timeZone,
           weekly: context.weekly,
@@ -398,7 +466,7 @@ export async function createReservationTransactional(
       tx.set(chosenLockRef, {
         reservationId: reservationRef.id,
         employeeId: chosenEmployee?.id ?? null,
-        startAt: input.startAt.toISOString(),
+        startAt: scheduledStartAt.toISOString(),
         endAt: endAt.toISOString(),
         createdAt,
       })
@@ -416,7 +484,7 @@ export async function createReservationTransactional(
         priceCents,
         employeeId: chosenEmployee?.id ?? null,
         employeeName: chosenEmployee?.displayName ?? null,
-        startAt: input.startAt.toISOString(),
+        startAt: scheduledStartAt.toISOString(),
         endAt: endAt.toISOString(),
         status,
         source: input.source,
@@ -440,6 +508,7 @@ export async function createReservationTransactional(
     status,
     managementToken,
     reused: false,
+    startAt: scheduledStartAt.toISOString(),
     serviceName,
     durationMinutes,
     timeZone: context.timeZone,
@@ -462,6 +531,8 @@ export type UpdateReservationInput = {
   /** Admin-only override for individualized appointments (e.g. colouring). */
   durationMinutesOverride?: number | null
   internalNote: string | null
+  /** When true, transitions a PENDING reservation to CONFIRMED upon saving. */
+  confirmIfPending?: boolean
   enforceAdvanceRestrictions: boolean
   now?: Date
 }
@@ -529,7 +600,8 @@ export async function updateReservationTransactional(
     parseDurationOverride(input.durationMinutesOverride) ?? defaultDurationMinutes
   const newStartAt = input.startAt
   const newEndAt = new Date(newStartAt.getTime() + durationMinutes * 60_000)
-  const oldStartAt = new Date(String(existing.startAt))
+  const hasOldStartAt = typeof existing.startAt === 'string' && existing.startAt.trim().length > 0
+  const oldStartAt = hasOldStartAt ? new Date(existing.startAt) : null
   const oldEmpId =
     typeof existing.employeeId === 'string' && existing.employeeId.trim()
       ? existing.employeeId.trim()
@@ -593,7 +665,10 @@ export async function updateReservationTransactional(
     )
   }
   const slotLocksCol = db.collection('salons').doc(context.salonId).collection('slotLocks')
-  const oldLockRef = slotLocksCol.doc(lockIdForStart(oldStartAt, oldEmpId))
+  const oldLockRef =
+    oldStartAt && !Number.isNaN(oldStartAt.getTime())
+      ? slotLocksCol.doc(lockIdForStart(oldStartAt, oldEmpId))
+      : null
   const assignedLockRef = slotLocksCol.doc(lockIdForStart(newStartAt, empId))
   const anyAssignLockRefs =
     featureEnabled && !empId
@@ -659,7 +734,7 @@ export async function updateReservationTransactional(
           }
         })
 
-      const oldLockSnap = await tx.get(oldLockRef)
+      const oldLockSnap = oldLockRef ? await tx.get(oldLockRef) : null
 
       let chosenEmpId = empId
       let chosenEmpName = empName
@@ -735,9 +810,13 @@ export async function updateReservationTransactional(
       }
       if (!available) throw new Error('UNAVAILABLE')
 
-      const sameLock = oldLockRef.path === chosenLockRef.path
+      const sameLock = oldLockRef !== null && oldLockRef.path === chosenLockRef.path
       if (!sameLock) {
-        if (oldLockSnap.exists && oldLockSnap.data()?.reservationId === input.reservationId) {
+        if (
+          oldLockRef &&
+          oldLockSnap?.exists &&
+          oldLockSnap.data()?.reservationId === input.reservationId
+        ) {
           tx.delete(oldLockRef)
         }
         tx.set(chosenLockRef, {
@@ -758,6 +837,9 @@ export async function updateReservationTransactional(
         })
       }
 
+      const nextStatus =
+        freshStatus === 'PENDING' && input.confirmIfPending === true ? 'CONFIRMED' : freshStatus
+
       tx.update(reservationRef, {
         firstName: input.firstName,
         lastName: input.lastName,
@@ -772,6 +854,7 @@ export async function updateReservationTransactional(
         employeeName: chosenEmpName,
         startAt: newStartAt.toISOString(),
         endAt: newEndAt.toISOString(),
+        status: nextStatus,
         internalNote: input.internalNote,
         updatedAt,
       })
@@ -791,10 +874,17 @@ export async function updateReservationTransactional(
     throw error
   }
 
+  const finalStatus =
+    status === 'PENDING' && input.confirmIfPending === true
+      ? 'CONFIRMED'
+      : status === 'PENDING'
+        ? 'PENDING'
+        : 'CONFIRMED'
+
   return {
     ok: true,
     reservationId: input.reservationId,
-    status: status === 'PENDING' ? 'PENDING' : 'CONFIRMED',
+    status: finalStatus,
     serviceName,
     durationMinutes,
   }

@@ -109,7 +109,17 @@ export type Messages = {
   'book.weekday.su': string
   'book.step1Title': string
   'book.step2Title': string
+  'book.step2TitleRequestOnly': string
   'book.continueToDate': string
+  'book.continueToRequest': string
+  'book.requestOnlyTag': string
+  'book.requestOnlyCartHint': string
+  'book.requestOnlyNotice': string
+  'book.estimatedDuration': string
+  'book.requestNotes': string
+  'book.requestNotesPlaceholder': string
+  'book.submitRequest': string
+  'book.unscheduledDateLabel': string
   'book.backToServices': string
   'book.selectedServicesCount': string
   'book.totalDuration': string
@@ -122,6 +132,7 @@ export type Messages = {
   'confirmed.pendingTitle': string
   'confirmed.confirmedTitle': string
   'confirmed.pendingBody': string
+  'confirmed.requestPendingBody': string
   'confirmed.confirmedBody': string
   'confirmed.emailSentNote': string
   'confirmed.saveWarning': string
@@ -163,6 +174,8 @@ export type Messages = {
   'manage.notFound': string
   'manage.status': string
   'manage.reschedule': string
+  'manage.unscheduledDate': string
+  'manage.estimatedDuration': string
   'manage.cancelReschedule': string
   'manage.cancel': string
   'manage.cancelling': string
@@ -273,6 +286,13 @@ export type Messages = {
   'admin.editReservationTitle': string
   'admin.editReservationSubtitle': string
   'admin.saveReservation': string
+  'admin.unscheduledTag': string
+  'admin.estimatedDuration': string
+  'admin.scheduleRequest': string
+  'admin.scheduleRequestTitle': string
+  'admin.scheduleRequestSubtitle': string
+  'admin.scheduleAndConfirm': string
+  'admin.customerRequestNotes': string
   'admin.manualTitle': string
   'admin.manualSubtitle': string
   'admin.back': string
@@ -298,6 +318,9 @@ export type Messages = {
   'admin.fieldDurationHint': string
   'admin.fieldActive': string
   'admin.fieldActiveHint': string
+  'admin.fieldRequestOnly': string
+  'admin.fieldRequestOnlyHint': string
+  'admin.requestOnlyTag': string
   'admin.fieldAllowedEmployees': string
   'admin.fieldAllowedEmployeesHint': string
   'admin.allEmployees': string
@@ -810,7 +833,20 @@ export const de: Messages = {
   'book.weekday.su': 'So',
   'book.step1Title': 'Schritt 1 von 2: Leistungen wählen',
   'book.step2Title': 'Schritt 2 von 2: Termin & Kontaktdaten',
+  'book.step2TitleRequestOnly': 'Schritt 2 von 2: Wünsche & Kontaktdaten',
   'book.continueToDate': 'Weiter zur Terminauswahl',
+  'book.continueToRequest': 'Weiter zur Anfrage',
+  'book.requestOnlyTag': 'Nur auf Anfrage',
+  'book.requestOnlyCartHint':
+    'Enthält eine Leistung auf Anfrage – der gesamte Termin wird ohne Datumsauswahl angefragt.',
+  'book.requestOnlyNotice':
+    'Mindestens eine gewählte Leistung ist nur auf Anfrage möglich. Wählen Sie keinen fixen Tag – teilen Sie uns einfach Ihre zeitlichen Wünsche und Notizen mit. Der Salon meldet sich mit einem Terminvorschlag bei Ihnen.',
+  'book.estimatedDuration': 'Geschätzte Dauer: ca. {minutes} Min.',
+  'book.requestNotes': 'Terminwünsche & Notizen',
+  'book.requestNotesPlaceholder':
+    'z. B. bevorzugte Wochentage, Tageszeiten oder Hinweise für den Friseur…',
+  'book.submitRequest': 'Termin unverbindlich anfragen',
+  'book.unscheduledDateLabel': 'Termin auf Anfrage (Datum wird vom Salon festgelegt)',
   'book.backToServices': 'Zurück zu den Leistungen',
   'book.selectedServicesCount': '{count} gewählt',
   'book.totalDuration': 'Gesamtdauer: {minutes} Min',
@@ -823,6 +859,8 @@ export const de: Messages = {
   'confirmed.pendingTitle': 'Anfrage eingegangen',
   'confirmed.confirmedTitle': 'Termin bestätigt',
   'confirmed.pendingBody': 'Der Salon prüft Ihre Anfrage. Der Zeitslot ist vorerst reserviert.',
+  'confirmed.requestPendingBody':
+    'Wir haben Ihre unverbindliche Terminanfrage erhalten. Der Salon prüft Ihre Wünsche und meldet sich in Kürze mit einem Terminvorschlag bei Ihnen.',
   'confirmed.confirmedBody': 'Ihr Termin ist gebucht — wir freuen uns auf Ihren Besuch!',
   'confirmed.emailSentNote':
     'Eine E-Mail mit allen Termindetails, Ihrem persönlichen Verwaltungs-Link und dem Kalendereintrag (.ics) ist unterwegs zu Ihnen.',
@@ -870,6 +908,8 @@ export const de: Messages = {
   'manage.notFound': 'Termin nicht gefunden oder Link ungültig.',
   'manage.status': 'Status: {status}',
   'manage.reschedule': 'Umbuchen',
+  'manage.unscheduledDate': 'Datum noch offen (auf Anfrage)',
+  'manage.estimatedDuration': 'Geschätzte Dauer: ca. {minutes} Min.',
   'manage.cancelReschedule': 'Abbrechen',
   'manage.cancel': 'Stornieren',
   'manage.cancelling': 'Wird storniert…',
@@ -989,6 +1029,14 @@ export const de: Messages = {
   'admin.editReservationSubtitle':
     'Leistungen, Zeit und Kundendaten ändern. Der Termin behält seinen Status.',
   'admin.saveReservation': 'Änderungen speichern',
+  'admin.unscheduledTag': 'Ohne Termin (Anfrage)',
+  'admin.estimatedDuration': 'Geschätzt: {duration}',
+  'admin.scheduleRequest': 'Termin vergeben',
+  'admin.scheduleRequestTitle': 'Termin für Anfrage vergeben',
+  'admin.scheduleRequestSubtitle':
+    'Wählen Sie Datum, Uhrzeit und endgültige Dauer. Beim Speichern wird der Termin bestätigt.',
+  'admin.scheduleAndConfirm': 'Termin vergeben & bestätigen',
+  'admin.customerRequestNotes': 'Wünsche & Notizen der Kundin / des Kunden',
   'admin.manualTitle': 'Manueller Termin',
   'admin.manualSubtitle':
     'Für Telefonbuchungen — wird sofort bestätigt. Advance-Limits gelten nicht.',
@@ -1018,6 +1066,10 @@ export const de: Messages = {
   'admin.fieldActive': 'Online buchbar',
   'admin.fieldActiveHint':
     'Ausgeschaltet verschwindet die Leistung aus Preisliste und Buchung. Gebuchte Termine bleiben bestehen.',
+  'admin.fieldRequestOnly': 'Nur auf Anfrage (ohne Datumsauswahl)',
+  'admin.fieldRequestOnlyHint':
+    'Kund:innen können keinen Tag wählen, sondern senden eine unverbindliche Anfrage mit geschätzter Dauer sowie Wünschen und Notizen.',
+  'admin.requestOnlyTag': 'Auf Anfrage',
   'admin.fieldAllowedEmployees': 'Mitarbeiter*innen (optional)',
   'admin.fieldAllowedEmployeesHint':
     'Leer lassen, wenn alle Mitarbeiter*innen diese Leistung ausführen dürfen.',
@@ -1565,7 +1617,20 @@ export const it: Messages = {
   'book.weekday.su': 'Do',
   'book.step1Title': 'Passo 1 di 2: Scegli i servizi',
   'book.step2Title': 'Passo 2 di 2: Data, orario e contatti',
+  'book.step2TitleRequestOnly': 'Passo 2 di 2: Preferenze e contatti',
   'book.continueToDate': 'Continua alla scelta della data',
+  'book.continueToRequest': 'Continua alla richiesta',
+  'book.requestOnlyTag': 'Solo su richiesta',
+  'book.requestOnlyCartHint':
+    'Include un servizio su richiesta – l’intero appuntamento verrà richiesto senza scelta della data.',
+  'book.requestOnlyNotice':
+    'Almeno un servizio selezionato è disponibile solo su richiesta. Non serve scegliere una data fissa: indicaci le tue preferenze di orario e le note. Il salone ti ricontatterà per fissare l’appuntamento.',
+  'book.estimatedDuration': 'Durata stimata: ca. {minutes} min',
+  'book.requestNotes': 'Preferenze di data/orario e note',
+  'book.requestNotesPlaceholder':
+    'Es. giorni o fasce orarie preferite, indicazioni per il parrucchiere…',
+  'book.submitRequest': 'Invia richiesta di appuntamento',
+  'book.unscheduledDateLabel': 'Appuntamento su richiesta (data da concordare con il salone)',
   'book.backToServices': 'Torna ai servizi',
   'book.selectedServicesCount': '{count} selezionati',
   'book.totalDuration': 'Durata totale: {minutes} min',
@@ -1579,6 +1644,8 @@ export const it: Messages = {
   'confirmed.confirmedTitle': 'Appuntamento confermato',
   'confirmed.pendingBody':
     'Il salone sta esaminando la richiesta. Lo slot è riservato temporaneamente.',
+  'confirmed.requestPendingBody':
+    'Abbiamo ricevuto la tua richiesta di appuntamento. Il salone verificherà le tue preferenze e ti ricontatterà al più presto per fissare la data.',
   'confirmed.confirmedBody': 'Il tuo appuntamento è confermato — non vediamo l’ora di accoglierti!',
   'confirmed.emailSentNote':
     'Ti abbiamo inviato un’e-mail con tutti i dettagli, il link personale per gestire l’appuntamento e il file calendario (.ics).',
@@ -1625,6 +1692,8 @@ export const it: Messages = {
   'manage.notFound': 'Appuntamento non trovato o link non valido.',
   'manage.status': 'Stato: {status}',
   'manage.reschedule': 'Riprogramma',
+  'manage.unscheduledDate': 'Data ancora da definire (su richiesta)',
+  'manage.estimatedDuration': 'Durata stimata: ca. {minutes} min',
   'manage.cancelReschedule': 'Annulla',
   'manage.cancel': 'Cancella',
   'manage.cancelling': 'Cancellazione…',
@@ -1741,6 +1810,14 @@ export const it: Messages = {
   'admin.editReservationSubtitle':
     'Modifica servizi, orario e dati del cliente. Lo stato dell’appuntamento resta invariato.',
   'admin.saveReservation': 'Salva modifiche',
+  'admin.unscheduledTag': 'Senza data (richiesta)',
+  'admin.estimatedDuration': 'Stimata: {duration}',
+  'admin.scheduleRequest': 'Assegna appuntamento',
+  'admin.scheduleRequestTitle': 'Assegna appuntamento alla richiesta',
+  'admin.scheduleRequestSubtitle':
+    'Scegli data, orario e durata effettiva. Al salvataggio l’appuntamento verrà confermato.',
+  'admin.scheduleAndConfirm': 'Assegna e conferma',
+  'admin.customerRequestNotes': 'Preferenze e note del cliente',
   'admin.manualTitle': 'Appuntamento manuale',
   'admin.manualSubtitle':
     'Per prenotazioni telefoniche — confermato subito. I limiti di anticipo non valgono.',
@@ -1769,6 +1846,10 @@ export const it: Messages = {
   'admin.fieldActive': 'Prenotabile online',
   'admin.fieldActiveHint':
     'Se disattivato, il servizio sparisce dal listino e dalla prenotazione. Gli appuntamenti prenotati restano.',
+  'admin.fieldRequestOnly': 'Solo su richiesta (senza scelta data)',
+  'admin.fieldRequestOnlyHint':
+    'I clienti non scelgono una data, ma inviano una richiesta con durata stimata, preferenze e note.',
+  'admin.requestOnlyTag': 'Su richiesta',
   'admin.fieldAllowedEmployees': 'Collaboratori (opzionale)',
   'admin.fieldAllowedEmployeesHint':
     'Lasciare vuoto se tutti i collaboratori possono eseguire questo servizio.',

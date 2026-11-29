@@ -38,3 +38,19 @@ export async function fetchReservationsInRange(
     ...v.parse(reservationSchema, docSnap.data()),
   }))
 }
+
+export async function fetchPendingReservations(): Promise<ReservationWithId[]> {
+  const salonId = getSalonId()
+  const snap = await getDocs(
+    query(
+      collection(firestore, reservationsCollectionPath(salonId)),
+      where('status', '==', 'PENDING'),
+      orderBy('createdAt', 'asc'),
+    ),
+  )
+
+  return snap.docs.map((docSnap) => ({
+    id: docSnap.id,
+    ...v.parse(reservationSchema, docSnap.data()),
+  }))
+}

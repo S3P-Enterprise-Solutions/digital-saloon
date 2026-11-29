@@ -73,6 +73,7 @@ export async function updateService(serviceId: string, draft: ServiceDraft): Pro
     ...(parsed.allowedEmployeeIds === undefined || parsed.allowedEmployeeIds.length === 0
       ? { allowedEmployeeIds: deleteField() }
       : {}),
+    ...(parsed.requestOnly ? {} : { requestOnly: deleteField() }),
     name: deleteField(),
     description: deleteField(),
     updatedAt: new Date().toISOString(),

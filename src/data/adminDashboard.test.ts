@@ -5,9 +5,10 @@ import type { ReservationWithId } from './reservations'
 
 function reservation(
   id: string,
-  startAt: string,
+  startAt: string | null,
   status: ReservationWithId['status'],
   priceCents = 2600,
+  createdAt = startAt ?? '2026-11-15T07:00:00.000Z',
 ): ReservationWithId {
   return {
     id,
@@ -26,8 +27,8 @@ function reservation(
     managementTokenHash: 'hash',
     internalNote: null,
     idempotencyKey: null,
-    createdAt: startAt,
-    updatedAt: startAt,
+    createdAt,
+    updatedAt: createdAt,
   }
 }
 
@@ -73,5 +74,27 @@ describe('summarizeDashboard', () => {
     expect(result.upcomingDays.map((day) => day.dateYmd)).toEqual(['2026-11-16', '2026-11-30'])
     expect(result.next7DaysCount).toBe(2)
     expect(result.next7DaysRevenueCents).toBe(2600 + 1000 + 2600)
+  })
+
+  it('includes unscheduled PENDING requests in pending without counting them in dated buckets', () => {
+    const result = summarizeDashboard(
+      [
+        reservation('unscheduled-2', null, 'PENDING', 9000, '2026-11-15T08:00:00.000Z'),
+        reservation('unscheduled-1', null, 'PENDING', 9000, '2026-11-15T07:00:00.000Z'),
+        reservation('unscheduled-declined', null, 'DECLINED', 9000, '2026-11-15T06:00:00.000Z'),
+        reservation('scheduled-pending', '2026-11-16T09:00:00.000Z', 'PENDING', 2600),
+      ],
+      today,
+      'Europe/Vienna',
+    )
+    expect(result.pending.map((item) => item.id)).toEqual([
+      'unscheduled-1',
+      'unscheduled-2',
+      'scheduled-pending',
+    ])
+    expect(result.today).toEqual([])
+    expect(result.upcomingDays.map((day) => day.dateYmd)).toEqual(['2026-11-16'])
+    expect(result.next7DaysCount).toBe(1)
+    expect(result.next7DaysRevenueCents).toBe(2600)
   })
 })

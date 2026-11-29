@@ -91,7 +91,7 @@ const ServiceEditorForm: React.FunctionComponent<ServiceEditorFormProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const update = (
-    field: Exclude<keyof ServiceFormInput, 'active' | 'allowedEmployeeIds'>,
+    field: Exclude<keyof ServiceFormInput, 'active' | 'allowedEmployeeIds' | 'requestOnly'>,
     value: string,
   ) => {
     setValues((current) => ({ ...current, [field]: value }))
@@ -259,6 +259,20 @@ const ServiceEditorForm: React.FunctionComponent<ServiceEditorFormProps> = ({
         <FormControlLabel
           control={
             <Switch
+              checked={Boolean(values.requestOnly)}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, requestOnly: event.target.checked }))
+              }
+            />
+          }
+          label={t('admin.fieldRequestOnly')}
+        />
+        <FormHelperText sx={{ mt: 0 }}>{t('admin.fieldRequestOnlyHint')}</FormHelperText>
+      </Box>
+      <Box>
+        <FormControlLabel
+          control={
+            <Switch
               checked={values.active}
               onChange={(event) =>
                 setValues((current) => ({ ...current, active: event.target.checked }))
@@ -417,6 +431,9 @@ export const AdminServicesPage: React.FunctionComponent<AdminServicesPageProps> 
                   </div>
                   <div className="service-text">
                     <span className="service-name">{bilingualServiceName(service)}</span>
+                    {service.requestOnly ? (
+                      <span className="service-inactive">{t('admin.requestOnlyTag')}</span>
+                    ) : null}
                     {service.active ? null : (
                       <span className="service-inactive">{t('admin.inactiveTag')}</span>
                     )}

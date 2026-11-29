@@ -40,6 +40,7 @@ export function mergeReservationsAndCalendarEvents(
 
   if (filter === 'all' || filter === 'salonflow') {
     for (const reservation of reservations) {
+      if (reservation.startAt === null || reservation.endAt === null) continue
       rows.push({
         kind: 'reservation',
         id: `res:${reservation.id}`,

@@ -185,6 +185,7 @@ export function planWeek({
   const byDate = new Map<string, Array<MinuteInterval & { reservation: ReservationWithId }>>()
   for (const reservation of reservations) {
     if (!plannedStatuses.has(reservation.status)) continue
+    if (reservation.startAt === null || reservation.endAt === null) continue
     if (employeeId && reservation.employeeId !== employeeId) continue
     const start = zonedDateAndMinute(reservation.startAt, timeZone)
     if (!dates.includes(start.dateYmd)) continue

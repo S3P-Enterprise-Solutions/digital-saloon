@@ -87,7 +87,11 @@ export const SavedBookingCard: React.FunctionComponent<SavedBookingCardProps> = 
       {reservation ? (
         <Stack spacing={0.5} sx={{ mb: 2 }}>
           <Typography sx={{ fontWeight: 600 }}>{reservation.serviceName}</Typography>
-          <Typography>{formatViennaDateTime(reservation.startAt, intlLocale)}</Typography>
+          <Typography>
+            {reservation.startAt
+              ? formatViennaDateTime(reservation.startAt, intlLocale)
+              : t('manage.unscheduledDate')}
+          </Typography>
           <Typography variant="body2" color="text.secondary">
             {t('myBookings.status', { status: statusLabel(reservation.status, t) })}
           </Typography>

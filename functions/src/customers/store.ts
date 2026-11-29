@@ -39,7 +39,7 @@ export type UpsertCustomerForBookingInput = {
   lastName: string
   email: string | null
   phone: string | null
-  startAtIso: string
+  startAtIso: string | null
   source: 'ONLINE' | 'MANUAL'
   /** Set false when re-linking an edited reservation whose customer did not change. */
   incrementVisit?: boolean
@@ -106,9 +106,9 @@ export async function upsertCustomerForBooking(
 
     if (matchedRef && prevData) {
       const prevLastVisitMs = prevData.lastVisitAt ? new Date(prevData.lastVisitAt).getTime() : 0
-      const nextLastVisitMs = new Date(input.startAtIso).getTime()
+      const nextLastVisitMs = input.startAtIso ? new Date(input.startAtIso).getTime() : Number.NaN
       const lastVisitAt =
-        Number.isFinite(nextLastVisitMs) && nextLastVisitMs >= prevLastVisitMs
+        input.startAtIso && Number.isFinite(nextLastVisitMs) && nextLastVisitMs >= prevLastVisitMs
           ? input.startAtIso
           : (prevData.lastVisitAt ?? input.startAtIso)
 

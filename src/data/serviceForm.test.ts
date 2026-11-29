@@ -5,6 +5,7 @@ import { serviceSchema } from './schemas'
 import {
   bilingualServiceName,
   emptyServiceFormInput,
+  isRequestOnlySelection,
   localizedServiceDescription,
   localizedServiceName,
   nextServiceSortOrder,
@@ -319,5 +320,47 @@ describe('nextServiceSortOrder', () => {
   it('returns 0 for an empty list and max+1 otherwise', () => {
     expect(nextServiceSortOrder([])).toBe(0)
     expect(nextServiceSortOrder([{ sortOrder: 0 }, { sortOrder: 3 }])).toBe(4)
+  })
+})
+
+describe('requestOnly services', () => {
+  it('normalizes, round-trips, and validates requestOnly flag', () => {
+    const doc = normalizeServiceDocument({
+      nameDe: 'Färben',
+      nameIt: 'Colore',
+      descriptionDe: '',
+      descriptionIt: '',
+      durationMinutes: 120,
+      priceCents: 9000,
+      requestOnly: true,
+      active: true,
+      sortOrder: 0,
+      createdAt: 'a',
+      updatedAt: 'b',
+    })
+    expect(v.is(serviceSchema, doc)).toBe(true)
+    expect(doc.requestOnly).toBe(true)
+
+    const formInput = serviceFormInputOf(doc)
+    expect(formInput.requestOnly).toBe(true)
+
+    const validated = validateServiceForm(formInput)
+    expect(validated.ok).toBe(true)
+    if (validated.ok) {
+      expect(validated.value.requestOnly).toBe(true)
+    }
+
+    const regular = validateServiceForm({ ...formInput, requestOnly: false })
+    expect(regular.ok).toBe(true)
+    if (regular.ok) {
+      expect(regular.value.requestOnly).toBeUndefined()
+    }
+  })
+
+  it('switches entire selection to request-only when at least one service is requestOnly', () => {
+    expect(isRequestOnlySelection([])).toBe(false)
+    expect(isRequestOnlySelection([{ requestOnly: false }, {}])).toBe(false)
+    expect(isRequestOnlySelection([{}, { requestOnly: true }])).toBe(true)
+    expect(isRequestOnlySelection([{ requestOnly: true }, { requestOnly: true }])).toBe(true)
   })
 })

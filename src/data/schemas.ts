@@ -56,6 +56,8 @@ export const serviceSchema = v.object({
   priceMaxCents: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
   /** When non-empty, only these employee UIDs can perform the service. Empty/omitted = any employee. */
   allowedEmployeeIds: v.optional(v.array(v.pipe(v.string(), v.minLength(1)))),
+  /** When true, customers can only submit an unscheduled inquiry (no date/time picker). */
+  requestOnly: v.optional(v.boolean()),
   active: v.boolean(),
   /** Lower values appear first in booking, price list, and admin. */
   sortOrder: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(9999)),
@@ -88,8 +90,8 @@ export const reservationSchema = v.object({
   serviceName: v.pipe(v.string(), v.minLength(1)),
   durationMinutes: v.pipe(v.number(), v.integer(), v.minValue(5)),
   priceCents: v.pipe(v.number(), v.integer(), v.minValue(0)),
-  startAt: v.string(),
-  endAt: v.string(),
+  startAt: v.nullable(v.string()),
+  endAt: v.nullable(v.string()),
   status: reservationStatusSchema,
   source: reservationSourceSchema,
   managementTokenHash: v.pipe(v.string(), v.minLength(1)),

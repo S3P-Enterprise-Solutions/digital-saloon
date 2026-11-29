@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { notifyCustomerRescheduled } from './lib/booking/customerNotify.js'
 import {
   buildBookingIcs,
   customerEmailOf,
@@ -80,4 +81,29 @@ test('buildBookingIcs marks cancelled events with METHOD CANCEL', () => {
   assert.match(ics, /STATUS:CANCELLED\r\n/)
   assert.match(ics, /SEQUENCE:1\r\n/)
   assert.match(ics, /UID:res-cancel@salonflow\.local\r\n/)
+})
+
+test('notifyCustomerRescheduled ignores unscheduled requests (before.startAt is null)', async () => {
+  const sent = await notifyCustomerRescheduled({
+    reservationId: 'req-1',
+    before: {
+      startAt: null,
+      durationMinutes: 120,
+      serviceIds: ['color'],
+    },
+    after: {
+      startAt: '2026-11-20T10:00:00.000Z',
+      durationMinutes: 150,
+      serviceIds: ['color'],
+      email: 'anna@example.com',
+      status: 'PENDING',
+    },
+    salon: {
+      salonName: 'KIMM Hair',
+      salonAddress: 'Hauptplatz 1',
+      salonPhone: '+43 660 000000',
+      timeZone: 'Europe/Vienna',
+    },
+  })
+  assert.equal(sent, false)
 })

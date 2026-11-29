@@ -35,6 +35,7 @@ import { arePricesVisible } from '../data/salonConfig'
 import {
   formatServiceDurationRange,
   formatServicePriceRange,
+  isRequestOnlySelection,
   localizedServiceDescription,
   localizedServiceName,
 } from '../data/serviceForm'
@@ -177,6 +178,7 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
     () => (services ?? []).filter((item) => selectedServiceIds.includes(item.id)),
     [services, selectedServiceIds],
   )
+  const isRequestOnly = useMemo(() => isRequestOnlySelection(selectedServices), [selectedServices])
   const totalDurationMinutes = useMemo(
     () => selectedServices.reduce((sum, item) => sum + item.durationMinutes, 0),
     [selectedServices],
@@ -204,7 +206,7 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
   const currentWeekDays = useMemo(() => weekDays(weekAnchorYmd), [weekAnchorYmd])
 
   useEffect(() => {
-    if (step !== 2 || rangeLoading || rangeSlots === undefined) return
+    if (step !== 2 || isRequestOnly || rangeLoading || rangeSlots === undefined) return
     if (selectedDate !== null) return
 
     const earliestInWeek = findEarliestAvailableDate(currentWeekDays, byDate, todayYmd)
@@ -220,6 +222,7 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
     }
   }, [
     step,
+    isRequestOnly,
     rangeLoading,
     rangeSlots,
     selectedDate,
@@ -228,6 +231,10 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
     todayYmd,
     onSelectDate,
   ])
+
+  const durationSummaryText = t(isRequestOnly ? 'book.estimatedDuration' : 'book.totalDuration', {
+    minutes: formatServiceDurationRange(totalDurationMinutes, totalMaxDurationMinutes),
+  })
 
   const priceSummaryText = pricesVisible
     ? t('book.totalPrice', {
@@ -246,7 +253,11 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
         </Typography>
         <Typography color="text.secondary">{t('book.subtitle')}</Typography>
         <Typography variant="body2" color="primary.main" sx={{ fontWeight: 600, mt: 1 }}>
-          {step === 1 ? t('book.step1Title') : t('book.step2Title')}
+          {step === 1
+            ? t('book.step1Title')
+            : isRequestOnly
+              ? t('book.step2TitleRequestOnly')
+              : t('book.step2Title')}
         </Typography>
       </Box>
 
@@ -302,6 +313,15 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
                       <Typography sx={{ fontWeight: 600, fontSize: '0.95rem', lineHeight: 1.3 }}>
                         {localizedServiceName(service, locale)}
                       </Typography>
+                      {service.requestOnly ? (
+                        <Chip
+                          size="small"
+                          variant="outlined"
+                          color="primary"
+                          label={t('book.requestOnlyTag')}
+                          sx={{ mt: 0.5, height: 22, fontSize: '0.72rem' }}
+                        />
+                      ) : null}
                       {description ? (
                         <Typography
                           variant="body2"
@@ -367,23 +387,23 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
               <Box>
                 <Typography sx={{ fontWeight: 600 }}>
                   {t('book.selectedServicesCount', { count: selectedServices.length })} ·{' '}
-                  {t('book.totalDuration', {
-                    minutes: formatServiceDurationRange(
-                      totalDurationMinutes,
-                      totalMaxDurationMinutes,
-                    ),
-                  })}
+                  {durationSummaryText}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                   {priceSummaryText}
                 </Typography>
+                {isRequestOnly ? (
+                  <Typography variant="body2" color="primary.main" sx={{ mt: 0.5 }}>
+                    {t('book.requestOnlyCartHint')}
+                  </Typography>
+                ) : null}
               </Box>
               <Button
                 variant="contained"
                 disabled={selectedServices.length === 0}
                 onClick={onContinueToDate}
               >
-                {t('book.continueToDate')}
+                {isRequestOnly ? t('book.continueToRequest') : t('book.continueToDate')}
               </Button>
             </Stack>
           </Paper>
@@ -403,13 +423,7 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
                   {selectedServices.map((s) => localizedServiceName(s, locale)).join(' + ')}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  {t('book.totalDuration', {
-                    minutes: formatServiceDurationRange(
-                      totalDurationMinutes,
-                      totalMaxDurationMinutes,
-                    ),
-                  })}{' '}
-                  · {priceSummaryText}
+                  {durationSummaryText} · {priceSummaryText}
                 </Typography>
               </Box>
               <Button variant="outlined" size="small" onClick={onBackToServices}>
@@ -445,52 +459,58 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
             </Paper>
           ) : null}
 
-          <Paper sx={{ p: { xs: 2, sm: 3 } }} component="section" aria-labelledby="step-date">
-            <Typography id="step-date" variant="h2" sx={{ fontSize: '1.15rem', mb: 1.5 }}>
-              {t('book.step.date')}
-            </Typography>
-            <BookingMonthCalendar
-              monthAnchorYmd={monthAnchorYmd}
-              selectedDate={selectedDate}
-              todayYmd={todayYmd}
-              availableDates={availableDates}
-              loading={rangeLoading}
-              error={rangeError}
-              onMonthAnchorChange={onMonthAnchorChange}
-              onSelectDate={handleSelectDate}
-            />
-          </Paper>
+          {isRequestOnly ? (
+            <Alert severity="info">{t('book.requestOnlyNotice')}</Alert>
+          ) : (
+            <>
+              <Paper sx={{ p: { xs: 2, sm: 3 } }} component="section" aria-labelledby="step-date">
+                <Typography id="step-date" variant="h2" sx={{ fontSize: '1.15rem', mb: 1.5 }}>
+                  {t('book.step.date')}
+                </Typography>
+                <BookingMonthCalendar
+                  monthAnchorYmd={monthAnchorYmd}
+                  selectedDate={selectedDate}
+                  todayYmd={todayYmd}
+                  availableDates={availableDates}
+                  loading={rangeLoading}
+                  error={rangeError}
+                  onMonthAnchorChange={onMonthAnchorChange}
+                  onSelectDate={handleSelectDate}
+                />
+              </Paper>
 
-          {selectedDate !== null ? (
-            <Paper
-              ref={timeSectionRef}
-              sx={{ p: { xs: 2, sm: 3 } }}
-              component="section"
-              aria-labelledby="step-time"
-            >
-              <Typography id="step-time" variant="h2" sx={{ fontSize: '1.15rem', mb: 2 }}>
-                {t('book.step.time')}
-              </Typography>
-              {daySlots.length === 0 ? (
-                <Alert severity="info">{t('book.noSlotsDay')}</Alert>
-              ) : (
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                  {daySlots.map((startAt) => (
-                    <Chip
-                      key={startAt}
-                      label={formatViennaTime(startAt, intlLocale)}
-                      clickable
-                      color={selectedStartAt === startAt ? 'primary' : 'default'}
-                      variant={selectedStartAt === startAt ? 'filled' : 'outlined'}
-                      onClick={() => onSelectTime(startAt)}
-                    />
-                  ))}
-                </Box>
-              )}
-            </Paper>
-          ) : null}
+              {selectedDate !== null ? (
+                <Paper
+                  ref={timeSectionRef}
+                  sx={{ p: { xs: 2, sm: 3 } }}
+                  component="section"
+                  aria-labelledby="step-time"
+                >
+                  <Typography id="step-time" variant="h2" sx={{ fontSize: '1.15rem', mb: 2 }}>
+                    {t('book.step.time')}
+                  </Typography>
+                  {daySlots.length === 0 ? (
+                    <Alert severity="info">{t('book.noSlotsDay')}</Alert>
+                  ) : (
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                      {daySlots.map((startAt) => (
+                        <Chip
+                          key={startAt}
+                          label={formatViennaTime(startAt, intlLocale)}
+                          clickable
+                          color={selectedStartAt === startAt ? 'primary' : 'default'}
+                          variant={selectedStartAt === startAt ? 'filled' : 'outlined'}
+                          onClick={() => onSelectTime(startAt)}
+                        />
+                      ))}
+                    </Box>
+                  )}
+                </Paper>
+              ) : null}
+            </>
+          )}
 
-          {selectedStartAt !== null ? (
+          {isRequestOnly || selectedStartAt !== null ? (
             <>
               <Paper
                 sx={{ p: { xs: 2, sm: 3 } }}
@@ -548,15 +568,17 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
                     autoComplete="email"
                   />
                   <TextField
-                    label={t('book.notes')}
+                    label={isRequestOnly ? t('book.requestNotes') : t('book.notes')}
                     value={notes}
                     onChange={(event) => {
                       setNotes(event.target.value)
                       setContactIssue(null)
                     }}
-                    placeholder={t('book.notesPlaceholder')}
+                    placeholder={
+                      isRequestOnly ? t('book.requestNotesPlaceholder') : t('book.notesPlaceholder')
+                    }
                     multiline
-                    minRows={2}
+                    minRows={isRequestOnly ? 3 : 2}
                     fullWidth
                   />
                 </Stack>
@@ -575,16 +597,14 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
                     {selectedServices.map((s) => localizedServiceName(s, locale)).join(' + ')}
                   </Typography>
                   <Typography color="text.secondary">
-                    {formatViennaDateTime(selectedStartAt, intlLocale)}
+                    {isRequestOnly
+                      ? t('book.unscheduledDateLabel')
+                      : selectedStartAt
+                        ? formatViennaDateTime(selectedStartAt, intlLocale)
+                        : ''}
                   </Typography>
                   <Typography color="text.secondary">
-                    {t('book.totalDuration', {
-                      minutes: formatServiceDurationRange(
-                        totalDurationMinutes,
-                        totalMaxDurationMinutes,
-                      ),
-                    })}{' '}
-                    · {priceSummaryText}
+                    {durationSummaryText} · {priceSummaryText}
                   </Typography>
                 </Stack>
                 <FormControlLabel
@@ -650,11 +670,17 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
                       })
                     }}
                   >
-                    {isSubmitting ? t('book.submitting') : t('book.submit')}
+                    {isSubmitting
+                      ? t('book.submitting')
+                      : isRequestOnly
+                        ? t('book.submitRequest')
+                        : t('book.submit')}
                   </Button>
-                  <Button disabled={isSubmitting} onClick={onClearTime}>
-                    {t('book.otherTime')}
-                  </Button>
+                  {!isRequestOnly ? (
+                    <Button disabled={isSubmitting} onClick={onClearTime}>
+                      {t('book.otherTime')}
+                    </Button>
+                  ) : null}
                 </Stack>
               </Paper>
             </>
