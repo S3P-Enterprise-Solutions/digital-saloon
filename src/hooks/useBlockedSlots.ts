@@ -10,5 +10,6 @@ export function useBlockedSlots(rangeStartIso: string, rangeEndIso: string, enab
     queryFn: () => fetchBlockedSlotsInRange(rangeStartIso, rangeEndIso),
     enabled,
     placeholderData: keepPreviousData,
+    refetchOnWindowFocus: true,
   })
 }

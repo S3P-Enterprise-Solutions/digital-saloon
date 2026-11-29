@@ -1,14 +1,32 @@
 import { useEffect } from 'react'
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
+import * as v from 'valibot'
 
+import {
+  homepageConfigSchema,
+  openingHoursSchema,
+  salonSchema,
+  serviceSchema,
+  weekdaySchema,
+} from '../data/schemas'
 import { isPublicQueryRoot } from './queryKeys'
 
-const STORAGE_KEY = 'salonflow:public-cache:v1'
+const STORAGE_KEY = 'salonflow:public-cache:v2'
+const CACHE_VERSION = 2
 const MAX_AGE_MS = 24 * 60 * 60 * 1000 // 24 hours
 const WRITE_DEBOUNCE_MS = 500
 
-/** Public roots that are safe and valuable to persist across reloads (excludes dynamic slots/tokens). */
-const PERSISTABLE_ROOTS = new Set<string>(['salon', 'homepageConfig', 'services', 'openingHours'])
+const serviceWithIdSchema = v.object({
+  id: v.pipe(v.string(), v.minLength(1)),
+  ...serviceSchema.entries,
+})
+
+const persistedRootSchemas: Readonly<Record<string, v.GenericSchema>> = {
+  salon: v.nullable(salonSchema),
+  homepageConfig: homepageConfigSchema,
+  services: v.array(serviceWithIdSchema),
+  openingHours: v.record(weekdaySchema, openingHoursSchema),
+}
 
 type PersistedEntry = {
   queryKey: QueryKey
@@ -17,7 +35,7 @@ type PersistedEntry = {
 }
 
 type PersistedPayload = {
-  version: 1
+  version: typeof CACHE_VERSION
   entries: PersistedEntry[]
 }
 
@@ -25,7 +43,23 @@ const hydratedClients = new WeakSet<QueryClient>()
 
 export function isPersistablePublicQuery(queryKey: QueryKey): boolean {
   const root = queryKey[0]
-  return typeof root === 'string' && isPublicQueryRoot(root) && PERSISTABLE_ROOTS.has(root)
+  return (
+    typeof root === 'string' &&
+    isPublicQueryRoot(root) &&
+    Object.prototype.hasOwnProperty.call(persistedRootSchemas, root)
+  )
+}
+
+function parsePersistedData(
+  queryKey: QueryKey,
+  rawData: unknown,
+): { ok: true; data: unknown } | { ok: false } {
+  const root = queryKey[0]
+  if (typeof root !== 'string') return { ok: false }
+  const schema = persistedRootSchemas[root]
+  if (!schema) return { ok: false }
+  const parsed = v.safeParse(schema, rawData)
+  return parsed.success ? { ok: true, data: parsed.output } : { ok: false }
 }
 
 export function hydratePublicQueryCache(
@@ -42,7 +76,7 @@ export function hydratePublicQueryCache(
     const raw = storage.getItem(STORAGE_KEY)
     if (!raw) return 0
     const parsed = JSON.parse(raw) as Partial<PersistedPayload>
-    if (parsed.version !== 1 || !Array.isArray(parsed.entries)) return 0
+    if (parsed.version !== CACHE_VERSION || !Array.isArray(parsed.entries)) return 0
 
     let restored = 0
     for (const entry of parsed.entries) {
@@ -55,10 +89,11 @@ export function hydratePublicQueryCache(
       ) {
         continue
       }
-      if (queryClient.getQueryData(entry.queryKey) === undefined && entry.data !== undefined) {
-        queryClient.setQueryData(entry.queryKey, entry.data, { updatedAt: entry.updatedAt })
-        restored += 1
-      }
+      if (queryClient.getQueryData(entry.queryKey) !== undefined) continue
+      const validated = parsePersistedData(entry.queryKey, entry.data)
+      if (!validated.ok) continue
+      queryClient.setQueryData(entry.queryKey, validated.data, { updatedAt: entry.updatedAt })
+      restored += 1
     }
     return restored
   } catch {
@@ -90,7 +125,7 @@ export function savePublicQueryCache(
         })
       }
     }
-    const payload: PersistedPayload = { version: 1, entries }
+    const payload: PersistedPayload = { version: CACHE_VERSION, entries }
     storage.setItem(STORAGE_KEY, JSON.stringify(payload))
   } catch {
     // Ignore quota / private-browsing storage errors.

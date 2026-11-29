@@ -25,6 +25,7 @@ import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { getActiveBrandModule } from '../brands/active'
 import { telHref } from '../data/phone'
 import type { Salon } from '../data/schemas'
+import { isPublicQueryRoot } from '../hooks/queryKeys'
 import { useOnlineStatus } from '../hooks/useNetworkStatus'
 import { useLocale } from '../i18n'
 import { localeLabels, locales } from '../i18n'
@@ -78,7 +79,11 @@ export const AppShell: React.FunctionComponent<AppShellProps> = ({
 }) => {
   const { locale, setLocale, t } = useLocale()
   const queryClient = useQueryClient()
-  const isFetching = useIsFetching() > 0
+  const isFetching =
+    useIsFetching({
+      predicate: (query) =>
+        query.state.status === 'pending' && isPublicQueryRoot(query.queryKey[0]),
+    }) > 0
   const isOnline = useOnlineStatus()
   const showTopProgress = isNavigating || isFetching
   const activeBrand = getActiveBrandModule()

@@ -1,7 +1,8 @@
 import type * as React from 'react'
-import { lazy, useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { createRoute, useNavigate } from '@tanstack/react-router'
 
+import { CardListSkeleton } from '../components/LoadingSkeletons'
 import { absoluteManagementUrl } from '../data/savedBookings'
 import { mailtoShareHref, shareOrCopyLink } from '../data/shareLink'
 import { useManageReservation } from '../hooks/useManageReservation'
@@ -9,11 +10,12 @@ import { useSavedBookings } from '../hooks/useSavedBookings'
 import { useLocale } from '../i18n'
 import { rootRoute } from './root'
 
+const loadMyBookingsModule = () => import('../pages/MyBookingsPage')
 const MyBookingsPage = lazy(() =>
-  import('../pages/MyBookingsPage').then((m) => ({ default: m.MyBookingsPage })),
+  loadMyBookingsModule().then((m) => ({ default: m.MyBookingsPage })),
 )
 const SavedBookingCard = lazy(() =>
-  import('../pages/MyBookingsPage').then((m) => ({ default: m.SavedBookingCard })),
+  loadMyBookingsModule().then((m) => ({ default: m.SavedBookingCard })),
 )
 
 function SavedBookingItem(props: {
@@ -66,39 +68,43 @@ export const myBookingsRoute = createRoute({
           void navigate({ to: '/' })
         }}
       >
-        {saved.bookings.map((booking) => (
-          <SavedBookingItem
-            key={booking.token}
-            token={booking.token}
-            onOpenManage={(token) => {
-              void navigate({ to: '/manage/$token', params: { token } })
-            }}
-            onRemove={(token) => {
-              saved.remove(token)
-              setActionHint(t('myBookings.removed'))
-            }}
-            onCopyLink={(token) => {
-              void shareOrCopyLink(shareFor(token), {
-                share: undefined,
-                canShare: () => false,
-              }).then((result) => {
-                setActionHint(
-                  result === 'copied' ? t('myBookings.copied') : t('myBookings.copyFailed'),
-                )
-              })
-            }}
-            onShareLink={(token) => {
-              void shareOrCopyLink(shareFor(token)).then((result) => {
-                if (result === 'shared') setActionHint(t('myBookings.shared'))
-                else if (result === 'copied') setActionHint(t('myBookings.copied'))
-                else setActionHint(null)
-              })
-            }}
-            onMailtoLink={(token) => {
-              window.location.href = mailtoShareHref(shareFor(token))
-            }}
-          />
-        ))}
+        <Suspense
+          fallback={<CardListSkeleton count={saved.bookings.length} label={t('app.loading')} />}
+        >
+          {saved.bookings.map((booking) => (
+            <SavedBookingItem
+              key={booking.token}
+              token={booking.token}
+              onOpenManage={(token) => {
+                void navigate({ to: '/manage/$token', params: { token } })
+              }}
+              onRemove={(token) => {
+                saved.remove(token)
+                setActionHint(t('myBookings.removed'))
+              }}
+              onCopyLink={(token) => {
+                void shareOrCopyLink(shareFor(token), {
+                  share: undefined,
+                  canShare: () => false,
+                }).then((result) => {
+                  setActionHint(
+                    result === 'copied' ? t('myBookings.copied') : t('myBookings.copyFailed'),
+                  )
+                })
+              }}
+              onShareLink={(token) => {
+                void shareOrCopyLink(shareFor(token)).then((result) => {
+                  if (result === 'shared') setActionHint(t('myBookings.shared'))
+                  else if (result === 'copied') setActionHint(t('myBookings.copied'))
+                  else setActionHint(null)
+                })
+              }}
+              onMailtoLink={(token) => {
+                window.location.href = mailtoShareHref(shareFor(token))
+              }}
+            />
+          ))}
+        </Suspense>
       </MyBookingsPage>
     )
   },

@@ -18,6 +18,7 @@ export function useAdminReservations(rangeStartIso: string, rangeEndIso: string,
     queryFn: () => fetchReservationsInRange(rangeStartIso, rangeEndIso),
     enabled,
     placeholderData: keepPreviousData,
+    refetchOnWindowFocus: true,
   })
 }
 
