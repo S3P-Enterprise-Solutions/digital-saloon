@@ -14,23 +14,19 @@ function employeeFromFirestoreDoc(id: string, data: Record<string, unknown>): Em
     return { id, ...parsed.output }
   }
 
-  const displayName = typeof data.displayName === 'string' ? data.displayName.trim() : 'Admin'
-  const nameParts = displayName.split(/\s+/).filter(Boolean)
-  const firstName =
-    typeof data.firstName === 'string' && data.firstName.trim()
-      ? data.firstName.trim()
-      : (nameParts[0] ?? displayName)
-  const lastName =
-    typeof data.lastName === 'string' && data.lastName.trim()
-      ? data.lastName.trim()
-      : nameParts.slice(1).join(' ') || '—'
+  const legacyFullName = [data.firstName, data.lastName]
+    .filter((part): part is string => typeof part === 'string' && part.trim().length > 0)
+    .map((part) => part.trim())
+    .join(' ')
+  const displayName =
+    typeof data.displayName === 'string' && data.displayName.trim()
+      ? data.displayName.trim()
+      : legacyFullName || 'Admin'
   const createdAt = typeof data.createdAt === 'string' ? data.createdAt : new Date().toISOString()
   const updatedAt = typeof data.updatedAt === 'string' ? data.updatedAt : createdAt
 
   return {
     id,
-    firstName,
-    lastName,
     displayName,
     email: typeof data.email === 'string' ? data.email : '',
     photoUrl: data.photoUrl === null || typeof data.photoUrl === 'string' ? data.photoUrl : null,

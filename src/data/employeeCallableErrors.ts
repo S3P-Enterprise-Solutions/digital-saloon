@@ -1,8 +1,7 @@
 /** Stable failure keys for employee admin callables → i18n. */
 
 export type EmployeeCallableFailure =
-  | 'firstNameInvalid'
-  | 'lastNameInvalid'
+  | 'displayNameInvalid'
   | 'emailInvalid'
   | 'passwordTooShort'
   | 'alreadyExists'
@@ -57,11 +56,8 @@ export function employeeCallableFailureOf(error: unknown): EmployeeCallableFailu
   if (message.includes('valid email') || message.includes('email is required')) {
     return 'emailInvalid'
   }
-  if (message.includes('firstname') || message.includes('first name')) {
-    return 'firstNameInvalid'
-  }
-  if (message.includes('lastname') || message.includes('last name')) {
-    return 'lastNameInvalid'
+  if (message.includes('displayname') || message.includes('display name')) {
+    return 'displayNameInvalid'
   }
   return 'failed'
 }

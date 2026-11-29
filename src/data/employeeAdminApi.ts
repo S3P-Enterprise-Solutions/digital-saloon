@@ -11,14 +11,12 @@ export type BookableEmployeePublic = {
 
 export type CreateEmployeeProfileForAdminInput = {
   adminUid: string
-  firstName: string
-  lastName: string
+  displayName: string
 }
 
 export type UpdateEmployeeProfileInput = {
   employeeUid: string
-  firstName?: string
-  lastName?: string
+  displayName?: string
   photoUrl?: string | null
   serviceIds?: string[]
 }

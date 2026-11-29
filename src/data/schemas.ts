@@ -205,8 +205,6 @@ export const homepageConfigSchema = v.object({
 export type HomepageConfig = v.InferOutput<typeof homepageConfigSchema>
 
 export const employeeSchema = v.object({
-  firstName: v.pipe(v.string(), v.minLength(1), v.maxLength(80)),
-  lastName: v.pipe(v.string(), v.minLength(1), v.maxLength(80)),
   displayName: v.pipe(v.string(), v.minLength(1), v.maxLength(80)),
   email: v.pipe(v.string(), v.email()),
   photoUrl: v.optional(v.nullable(v.string())),

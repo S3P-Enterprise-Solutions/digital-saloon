@@ -384,8 +384,15 @@ export type Messages = {
   'admin.employeesHint': string
   'admin.employeeCreateButton': string
   'admin.employeeCreated': string
-  'admin.fieldFirstName': string
-  'admin.fieldLastName': string
+  'admin.employeeCreatedInvited': string
+  'admin.employeeCreatedInviteFailed': string
+  'admin.employeeCreateModeLabel': string
+  'admin.employeeCreateModeInvite': string
+  'admin.employeeCreateModePassword': string
+  'admin.employeeCreateModeInviteHint': string
+  'admin.employeeResendInvite': string
+  'admin.employeesSendPasswordLink': string
+  'admin.employeesPasswordLinkSent': string
   'admin.employeesManageTitle': string
   'admin.employeesManageSubtitle': string
   'admin.employeesNavTitle': string
@@ -447,8 +454,7 @@ export type Messages = {
   'admin.employeesBookablePreviewServices': string
   'admin.employeesSoftRemove': string
   'admin.employeesRemoved': string
-  'admin.employeesError.firstNameInvalid': string
-  'admin.employeesError.lastNameInvalid': string
+  'admin.employeesError.displayNameInvalid': string
   'admin.employeesError.emailInvalid': string
   'admin.employeesError.passwordTooShort': string
   'admin.employeesError.alreadyExists': string
@@ -1138,8 +1144,18 @@ export const de: Messages = {
     'Nur das Haupt-Admin-Konto kann neue Zugänge für Mitarbeiterinnen und Mitarbeiter erstellen.',
   'admin.employeeCreateButton': 'Mitarbeiter-Konto erstellen',
   'admin.employeeCreated': 'Mitarbeiter-Konto wurde erstellt.',
-  'admin.fieldFirstName': 'Vorname',
-  'admin.fieldLastName': 'Nachname',
+  'admin.employeeCreatedInvited':
+    'Mitarbeiter-Konto wurde erstellt und Einladungs-E-Mail wurde gesendet.',
+  'admin.employeeCreatedInviteFailed':
+    'Mitarbeiter-Konto wurde erstellt, aber die Einladungs-E-Mail konnte nicht gesendet werden.',
+  'admin.employeeCreateModeLabel': 'Zugang einrichten',
+  'admin.employeeCreateModeInvite': 'Per E-Mail einladen',
+  'admin.employeeCreateModePassword': 'Passwort direkt festlegen',
+  'admin.employeeCreateModeInviteHint':
+    'Sendet über Firebase Auth eine E-Mail mit Link zum Festlegen des Passworts.',
+  'admin.employeeResendInvite': 'E-Mail erneut senden',
+  'admin.employeesSendPasswordLink': 'Passwort-Link senden',
+  'admin.employeesPasswordLinkSent': 'E-Mail zum Festlegen des Passworts wurde gesendet.',
   'admin.employeesManageTitle': 'Mitarbeiter*innen',
   'admin.employeesManageSubtitle':
     'Buchbare Profile, Dienste und Zugänge für Stylist*innen verwalten.',
@@ -1210,10 +1226,8 @@ export const de: Messages = {
   'admin.employeesBookablePreviewServices': '{count} Dienste',
   'admin.employeesSoftRemove': 'Profil entfernen',
   'admin.employeesRemoved': 'Entfernt',
-  'admin.employeesError.firstNameInvalid':
-    'Bitte einen gültigen Vornamen eingeben (max. 80 Zeichen).',
-  'admin.employeesError.lastNameInvalid':
-    'Bitte einen gültigen Nachnamen eingeben (max. 80 Zeichen).',
+  'admin.employeesError.displayNameInvalid':
+    'Bitte einen gültigen Namen eingeben (max. 80 Zeichen).',
   'admin.employeesError.emailInvalid': 'Bitte eine gültige E-Mail-Adresse eingeben.',
   'admin.employeesError.passwordTooShort': 'Das Passwort muss mindestens 8 Zeichen haben.',
   'admin.employeesError.alreadyExists': 'Für diese Person existiert bereits ein Profil.',
@@ -1918,8 +1932,17 @@ export const it: Messages = {
     'Solo l’amministratore principale può creare nuovi account per i collaboratori.',
   'admin.employeeCreateButton': 'Crea account collaboratore',
   'admin.employeeCreated': 'Account collaboratore creato.',
-  'admin.fieldFirstName': 'Nome',
-  'admin.fieldLastName': 'Cognome',
+  'admin.employeeCreatedInvited': 'Account collaboratore creato e invito inviato via e-mail.',
+  'admin.employeeCreatedInviteFailed':
+    'Account collaboratore creato, ma non è stato possibile inviare l’e-mail di invito.',
+  'admin.employeeCreateModeLabel': 'Configurazione accesso',
+  'admin.employeeCreateModeInvite': 'Invita via e-mail',
+  'admin.employeeCreateModePassword': 'Imposta password direttamente',
+  'admin.employeeCreateModeInviteHint':
+    'Invia tramite Firebase Auth un’e-mail con il link per impostare la password.',
+  'admin.employeeResendInvite': 'Invia di nuovo l’e-mail',
+  'admin.employeesSendPasswordLink': 'Invia link password',
+  'admin.employeesPasswordLinkSent': 'E-mail per impostare la password inviata.',
   'admin.employeesManageTitle': 'Collaboratori',
   'admin.employeesManageSubtitle':
     'Gestisci profili prenotabili, servizi e accessi per gli stilisti.',
@@ -1989,8 +2012,7 @@ export const it: Messages = {
   'admin.employeesBookablePreviewServices': '{count} servizi',
   'admin.employeesSoftRemove': 'Rimuovi profilo',
   'admin.employeesRemoved': 'Rimosso',
-  'admin.employeesError.firstNameInvalid': 'Inserisci un nome valido (max. 80 caratteri).',
-  'admin.employeesError.lastNameInvalid': 'Inserisci un cognome valido (max. 80 caratteri).',
+  'admin.employeesError.displayNameInvalid': 'Inserisci un nome valido (max. 80 caratteri).',
   'admin.employeesError.emailInvalid': 'Inserisci un indirizzo e-mail valido.',
   'admin.employeesError.passwordTooShort': 'La password deve avere almeno 8 caratteri.',
   'admin.employeesError.alreadyExists': 'Esiste già un profilo per questa persona.',

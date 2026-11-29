@@ -1,6 +1,7 @@
+import { sendPasswordResetEmail } from 'firebase/auth'
 import { httpsCallable } from 'firebase/functions'
 
-import { firebaseFunctions } from '../firebase'
+import { firebaseAuth, firebaseFunctions } from '../firebase'
 
 export type StaffMember = {
   uid: string
@@ -30,11 +31,24 @@ export type NewAccountInput = {
   displayName: string
 }
 
-export type EmployeeAccountInput = {
-  email: string
-  password: string
-  firstName: string
-  lastName: string
+export type EmployeeAccountMode = 'invite' | 'password'
+
+export type EmployeeAccountInput =
+  | {
+      mode: 'invite'
+      email: string
+      displayName: string
+    }
+  | {
+      mode: 'password'
+      email: string
+      displayName: string
+      password: string
+    }
+
+export type CreateEmployeeAccountResult = {
+  member: StaffMember
+  inviteEmailSent: boolean
 }
 
 export async function callOperatorLogin(email: string, password: string): Promise<string> {
@@ -73,13 +87,27 @@ export async function createFirstSalonAdmin(input: NewAccountInput): Promise<Sta
   return result.data
 }
 
-export async function createEmployeeAccount(input: EmployeeAccountInput): Promise<StaffMember> {
+export async function sendEmployeePasswordEmail(email: string): Promise<void> {
+  await sendPasswordResetEmail(firebaseAuth, email.trim().toLowerCase())
+}
+
+export async function createEmployeeAccount(
+  input: EmployeeAccountInput,
+): Promise<CreateEmployeeAccountResult> {
   const fn = httpsCallable<EmployeeAccountInput, StaffMember>(
     firebaseFunctions,
     'createEmployeeAccount',
   )
   const result = await fn(input)
-  return result.data
+  if (input.mode === 'invite') {
+    try {
+      await sendEmployeePasswordEmail(result.data.email || input.email)
+      return { member: result.data, inviteEmailSent: true }
+    } catch {
+      return { member: result.data, inviteEmailSent: false }
+    }
+  }
+  return { member: result.data, inviteEmailSent: false }
 }
 
 export async function listAllUserAccounts(): Promise<ManagedUserAccount[]> {

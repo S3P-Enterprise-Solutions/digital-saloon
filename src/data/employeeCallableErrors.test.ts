@@ -8,25 +8,24 @@ import {
 
 describe('employeeCallableErrors', () => {
   it('strips firebase status suffixes', () => {
-    expect(normalizeCallableErrorMessage('firstName is invalid. [400]')).toBe(
-      'firstName is invalid.',
+    expect(normalizeCallableErrorMessage('displayName is invalid. [400]')).toBe(
+      'displayName is invalid.',
     )
     expect(
       normalizeCallableErrorMessage('Valid email is required. (functions/invalid-argument)'),
     ).toBe('Valid email is required.')
   })
 
-  it('maps firstName invalid messages', () => {
-    expect(employeeCallableFailureOf(new Error('firstName is invalid. [400]'))).toBe(
-      'firstNameInvalid',
+  it('maps displayName invalid messages', () => {
+    expect(employeeCallableFailureOf(new Error('displayName is invalid. [400]'))).toBe(
+      'displayNameInvalid',
     )
     expect(
-      employeeCallableFailureOf(new Error('First name is required (max 80 characters).')),
-    ).toBe('firstNameInvalid')
+      employeeCallableFailureOf(new Error('Display name is required (max 80 characters).')),
+    ).toBe('displayNameInvalid')
   })
 
-  it('maps lastName, email, password, and already-exists', () => {
-    expect(employeeCallableFailureOf(new Error('lastName is required.'))).toBe('lastNameInvalid')
+  it('maps email, password, and already-exists', () => {
     expect(employeeCallableFailureOf(new Error('Valid email is required.'))).toBe('emailInvalid')
     expect(employeeCallableFailureOf(new Error('Password must be at least 8 characters.'))).toBe(
       'passwordTooShort',
@@ -40,7 +39,7 @@ describe('employeeCallableErrors', () => {
   })
 
   it('translates via i18n key', () => {
-    const t = (key: string) => (key === 'admin.employeesError.firstNameInvalid' ? 'DE' : key)
-    expect(translateEmployeeCallableError(new Error('firstName is invalid. [400]'), t)).toBe('DE')
+    const t = (key: string) => (key === 'admin.employeesError.displayNameInvalid' ? 'DE' : key)
+    expect(translateEmployeeCallableError(new Error('displayName is invalid. [400]'), t)).toBe('DE')
   })
 })

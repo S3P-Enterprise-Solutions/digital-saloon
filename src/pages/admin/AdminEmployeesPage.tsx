@@ -17,10 +17,13 @@ import {
   FormControl,
   FormControlLabel,
   FormHelperText,
+  FormLabel,
   InputLabel,
   ListItemText,
   MenuItem,
   OutlinedInput,
+  Radio,
+  RadioGroup,
   Select,
   type SelectChangeEvent,
   Stack,
@@ -31,7 +34,12 @@ import {
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import PersonAddAlt1OutlinedIcon from '@mui/icons-material/PersonAddAlt1Outlined'
 
-import type { EmployeeAccountInput, StaffMember } from '../../data/adminAccessApi'
+import type {
+  CreateEmployeeAccountResult,
+  EmployeeAccountInput,
+  EmployeeAccountMode,
+  StaffMember,
+} from '../../data/adminAccessApi'
 import { EmployeeDayExceptionForm } from '../../components/EmployeeDayExceptionForm'
 import { WeeklyHoursForm, type HoursSaveState } from '../../components/WeeklyHoursForm'
 import type { CreateEmployeeProfileForAdminInput } from '../../data/employeeAdminApi'
@@ -58,17 +66,17 @@ export type AdminEmployeesPageProps = {
   selectedEmployeeId: string | null
   onSelectEmployee: (employeeId: string | null) => void
   onBackClick: () => void
-  onCreateEmployeeAccount: (input: EmployeeAccountInput) => Promise<void>
+  onCreateEmployeeAccount: (input: EmployeeAccountInput) => Promise<CreateEmployeeAccountResult>
   onLinkAdminProfile: (input: CreateEmployeeProfileForAdminInput) => Promise<void>
   onSaveProfile: (input: {
     employeeUid: string
-    firstName: string
-    lastName: string
+    displayName: string
     serviceIds: string[]
   }) => Promise<void>
   onSetBookable: (employeeUid: string, active: boolean) => Promise<void>
   onSetAuthDisabled: (employeeUid: string, disabled: boolean) => Promise<void>
   onSetPassword: (employeeUid: string, password: string) => Promise<void>
+  onSendPasswordReset: (email: string) => Promise<void>
   onSoftRemove: (employeeUid: string) => Promise<void>
   employeeWeekly: EmployeeWorkingHoursByWeekday | undefined
   employeeWeeklyLoading: boolean
@@ -94,20 +102,26 @@ export type AdminEmployeesPageProps = {
   linkBusy: boolean
   removeBusy: boolean
   passwordBusy: boolean
+  passwordResetBusy: boolean
   dayExceptionBusy: boolean
 }
 
+type CreateDoneState =
+  null | { kind: 'password' } | { kind: 'invited' } | { kind: 'inviteFailed'; email: string }
+
 const CreateAccountSection: React.FunctionComponent<{
   busy: boolean
-  onCreate: (input: EmployeeAccountInput) => Promise<void>
-}> = ({ busy, onCreate }) => {
+  resendBusy: boolean
+  onCreate: (input: EmployeeAccountInput) => Promise<CreateEmployeeAccountResult>
+  onResendInvite: (email: string) => Promise<void>
+}> = ({ busy, resendBusy, onCreate, onResendInvite }) => {
   const { t } = useLocale()
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
+  const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
+  const [mode, setMode] = useState<EmployeeAccountMode>('invite')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [done, setDone] = useState(false)
+  const [done, setDone] = useState<CreateDoneState>(null)
 
   return (
     <Box
@@ -116,14 +130,25 @@ const CreateAccountSection: React.FunctionComponent<{
       onSubmit={(event) => {
         event.preventDefault()
         setError(null)
-        setDone(false)
-        void onCreate({ firstName, lastName, email, password })
-          .then(() => {
-            setFirstName('')
-            setLastName('')
+        setDone(null)
+        const payload: EmployeeAccountInput =
+          mode === 'invite'
+            ? { mode: 'invite', displayName, email }
+            : { mode: 'password', displayName, email, password }
+        void onCreate(payload)
+          .then((result) => {
+            setDisplayName('')
             setEmail('')
             setPassword('')
-            setDone(true)
+            if (mode === 'invite') {
+              setDone(
+                result.inviteEmailSent
+                  ? { kind: 'invited' }
+                  : { kind: 'inviteFailed', email: result.member.email || email },
+              )
+            } else {
+              setDone({ kind: 'password' })
+            }
           })
           .catch((err: unknown) => {
             setError(translateEmployeeCallableError(err, t))
@@ -138,17 +163,9 @@ const CreateAccountSection: React.FunctionComponent<{
       </Typography>
       <Stack spacing={2}>
         <TextField
-          label={t('admin.fieldFirstName')}
-          value={firstName}
-          onChange={(e) => setFirstName(e.target.value)}
-          required
-          fullWidth
-          size="small"
-        />
-        <TextField
-          label={t('admin.fieldLastName')}
-          value={lastName}
-          onChange={(e) => setLastName(e.target.value)}
+          label={t('admin.accountDisplayName')}
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
           required
           fullWidth
           size="small"
@@ -162,21 +179,83 @@ const CreateAccountSection: React.FunctionComponent<{
           fullWidth
           size="small"
         />
-        <TextField
-          label={t('admin.accountPassword')}
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          fullWidth
-          size="small"
-          slotProps={{ htmlInput: { minLength: 8 } }}
-        />
+        <FormControl component="fieldset">
+          <FormLabel component="legend" sx={{ fontSize: '0.875rem' }}>
+            {t('admin.employeeCreateModeLabel')}
+          </FormLabel>
+          <RadioGroup
+            value={mode}
+            onChange={(event) => {
+              const nextMode = event.target.value === 'password' ? 'password' : 'invite'
+              setMode(nextMode)
+              setError(null)
+            }}
+          >
+            <FormControlLabel
+              value="invite"
+              control={<Radio size="small" />}
+              label={t('admin.employeeCreateModeInvite')}
+            />
+            <FormControlLabel
+              value="password"
+              control={<Radio size="small" />}
+              label={t('admin.employeeCreateModePassword')}
+            />
+          </RadioGroup>
+          {mode === 'invite' ? (
+            <FormHelperText sx={{ mx: 0 }}>
+              {t('admin.employeeCreateModeInviteHint')}
+            </FormHelperText>
+          ) : null}
+        </FormControl>
+        {mode === 'password' ? (
+          <TextField
+            label={t('admin.accountPassword')}
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            fullWidth
+            size="small"
+            slotProps={{ htmlInput: { minLength: 8 } }}
+          />
+        ) : null}
         {error ? <Alert severity="error">{error}</Alert> : null}
-        {done ? (
+        {done?.kind === 'password' ? (
           <Typography role="status" sx={{ color: 'success.main', fontWeight: 600 }}>
             {t('admin.employeeCreated')}
           </Typography>
+        ) : null}
+        {done?.kind === 'invited' ? (
+          <Typography role="status" sx={{ color: 'success.main', fontWeight: 600 }}>
+            {t('admin.employeeCreatedInvited')}
+          </Typography>
+        ) : null}
+        {done?.kind === 'inviteFailed' ? (
+          <Alert
+            severity="warning"
+            action={
+              <Button
+                color="inherit"
+                size="small"
+                disabled={resendBusy}
+                onClick={() => {
+                  setError(null)
+                  void onResendInvite(done.email)
+                    .then(() => {
+                      setDone({ kind: 'invited' })
+                    })
+                    .catch((err: unknown) => {
+                      setError(translateEmployeeCallableError(err, t))
+                    })
+                }}
+              >
+                {resendBusy ? t('admin.saving') : t('admin.employeeResendInvite')}
+              </Button>
+            }
+          >
+            {t('admin.employeeCreatedInviteFailed')}
+          </Alert>
         ) : null}
         <Button type="submit" variant="contained" disabled={busy}>
           {busy ? t('admin.saving') : t('admin.employeeCreateButton')}
@@ -193,8 +272,7 @@ const LinkAdminSection: React.FunctionComponent<{
 }> = ({ linkableAdmins, busy, onLink }) => {
   const { t } = useLocale()
   const [adminUid, setAdminUid] = useState('')
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
+  const [displayName, setDisplayName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
 
@@ -217,11 +295,10 @@ const LinkAdminSection: React.FunctionComponent<{
         event.preventDefault()
         setError(null)
         setDone(false)
-        void onLink({ adminUid, firstName, lastName })
+        void onLink({ adminUid, displayName })
           .then(() => {
             setAdminUid('')
-            setFirstName('')
-            setLastName('')
+            setDisplayName('')
             setDone(true)
           })
           .catch((err: unknown) => {
@@ -240,7 +317,16 @@ const LinkAdminSection: React.FunctionComponent<{
           select
           label={t('admin.employeesLinkAdminPick')}
           value={adminUid}
-          onChange={(e) => setAdminUid(e.target.value)}
+          onChange={(e) => {
+            const nextUid = e.target.value
+            setAdminUid(nextUid)
+            if (!displayName.trim()) {
+              const selectedAdmin = linkableAdmins.find((member) => member.uid === nextUid)
+              if (selectedAdmin?.displayName) {
+                setDisplayName(selectedAdmin.displayName)
+              }
+            }
+          }}
           required
           fullWidth
           size="small"
@@ -252,17 +338,9 @@ const LinkAdminSection: React.FunctionComponent<{
           ))}
         </TextField>
         <TextField
-          label={t('admin.fieldFirstName')}
-          value={firstName}
-          onChange={(e) => setFirstName(e.target.value)}
-          required
-          fullWidth
-          size="small"
-        />
-        <TextField
-          label={t('admin.fieldLastName')}
-          value={lastName}
-          onChange={(e) => setLastName(e.target.value)}
+          label={t('admin.accountDisplayName')}
+          value={displayName}
+          onChange={(e) => setDisplayName(e.target.value)}
           required
           fullWidth
           size="small"
@@ -286,9 +364,11 @@ type AccessDialogProps = {
   isPrimaryAdmin: boolean
   linkableAdmins: StaffMember[]
   createBusy: boolean
+  passwordResetBusy: boolean
   linkBusy: boolean
   onClose: () => void
-  onCreateEmployeeAccount: (input: EmployeeAccountInput) => Promise<void>
+  onCreateEmployeeAccount: (input: EmployeeAccountInput) => Promise<CreateEmployeeAccountResult>
+  onSendPasswordReset: (email: string) => Promise<void>
   onLinkAdminProfile: (input: CreateEmployeeProfileForAdminInput) => Promise<void>
 }
 
@@ -297,9 +377,11 @@ const AccessDialog: React.FunctionComponent<AccessDialogProps> = ({
   isPrimaryAdmin,
   linkableAdmins,
   createBusy,
+  passwordResetBusy,
   linkBusy,
   onClose,
   onCreateEmployeeAccount,
+  onSendPasswordReset,
   onLinkAdminProfile,
 }) => {
   const { t } = useLocale()
@@ -316,7 +398,12 @@ const AccessDialog: React.FunctionComponent<AccessDialogProps> = ({
       <DialogContent>
         <Stack spacing={3} sx={{ pt: 1 }}>
           {isPrimaryAdmin ? (
-            <CreateAccountSection busy={createBusy} onCreate={onCreateEmployeeAccount} />
+            <CreateAccountSection
+              busy={createBusy}
+              resendBusy={passwordResetBusy}
+              onCreate={onCreateEmployeeAccount}
+              onResendInvite={onSendPasswordReset}
+            />
           ) : null}
           {isPrimaryAdmin ? <Divider /> : null}
           <LinkAdminSection
@@ -359,11 +446,13 @@ type EmployeeEditorProps = {
   bookableBusy: boolean
   authBusy: boolean
   passwordBusy: boolean
+  passwordResetBusy: boolean
   removeBusy: boolean
   onSaveProfile: AdminEmployeesPageProps['onSaveProfile']
   onSetBookable: AdminEmployeesPageProps['onSetBookable']
   onSetAuthDisabled: AdminEmployeesPageProps['onSetAuthDisabled']
   onSetPassword: AdminEmployeesPageProps['onSetPassword']
+  onSendPasswordReset: AdminEmployeesPageProps['onSendPasswordReset']
   onSoftRemove: AdminEmployeesPageProps['onSoftRemove']
   employeeWeekly: EmployeeWorkingHoursByWeekday | undefined
   employeeWeeklyLoading: boolean
@@ -388,11 +477,13 @@ const EmployeeEditor: React.FunctionComponent<EmployeeEditorProps> = ({
   bookableBusy,
   authBusy,
   passwordBusy,
+  passwordResetBusy,
   removeBusy,
   onSaveProfile,
   onSetBookable,
   onSetAuthDisabled,
   onSetPassword,
+  onSendPasswordReset,
   onSoftRemove,
   employeeWeekly,
   employeeWeeklyLoading,
@@ -435,8 +526,7 @@ const EmployeeEditor: React.FunctionComponent<EmployeeEditorProps> = ({
             setProfileError(null)
             void onSaveProfile({
               employeeUid: employee.id,
-              firstName: employee.firstName,
-              lastName: employee.lastName,
+              displayName: employee.displayName,
               serviceIds,
             }).catch((err: unknown) => {
               setProfileError(translateEmployeeCallableError(err, t))
@@ -578,11 +668,13 @@ const EmployeeEditor: React.FunctionComponent<EmployeeEditorProps> = ({
             profileBusy={profileBusy}
             authBusy={authBusy}
             passwordBusy={passwordBusy}
+            passwordResetBusy={passwordResetBusy}
             removeBusy={removeBusy}
             onClose={() => setAccountDialogKey(null)}
             onSaveProfile={onSaveProfile}
             onSetAuthDisabled={onSetAuthDisabled}
             onSetPassword={onSetPassword}
+            onSendPasswordReset={onSendPasswordReset}
             onSoftRemove={async () => {
               setRemoveError(null)
               try {
@@ -606,11 +698,13 @@ type EmployeeAccountDialogProps = {
   profileBusy: boolean
   authBusy: boolean
   passwordBusy: boolean
+  passwordResetBusy: boolean
   removeBusy: boolean
   onClose: () => void
   onSaveProfile: AdminEmployeesPageProps['onSaveProfile']
   onSetAuthDisabled: AdminEmployeesPageProps['onSetAuthDisabled']
   onSetPassword: AdminEmployeesPageProps['onSetPassword']
+  onSendPasswordReset: AdminEmployeesPageProps['onSendPasswordReset']
   onSoftRemove: () => Promise<void>
 }
 
@@ -621,19 +715,21 @@ const EmployeeAccountDialog: React.FunctionComponent<EmployeeAccountDialogProps>
   profileBusy,
   authBusy,
   passwordBusy,
+  passwordResetBusy,
   removeBusy,
   onClose,
   onSaveProfile,
   onSetAuthDisabled,
   onSetPassword,
+  onSendPasswordReset,
   onSoftRemove,
 }) => {
   const { t } = useLocale()
-  const [firstName, setFirstName] = useState(employee.firstName)
-  const [lastName, setLastName] = useState(employee.lastName)
+  const [displayName, setDisplayName] = useState(employee.displayName)
   const [profileError, setProfileError] = useState<string | null>(null)
   const [password, setPassword] = useState('')
   const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [resetSent, setResetSent] = useState(false)
 
   return (
     <Dialog
@@ -656,8 +752,7 @@ const EmployeeAccountDialog: React.FunctionComponent<EmployeeAccountDialogProps>
               setProfileError(null)
               void onSaveProfile({
                 employeeUid: employee.id,
-                firstName,
-                lastName,
+                displayName,
                 serviceIds: employee.serviceIds,
               }).catch((err: unknown) => {
                 setProfileError(translateEmployeeCallableError(err, t))
@@ -666,18 +761,9 @@ const EmployeeAccountDialog: React.FunctionComponent<EmployeeAccountDialogProps>
           >
             <Stack spacing={2}>
               <TextField
-                label={t('admin.fieldFirstName')}
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-                required
-                fullWidth
-                size="small"
-                disabled={removed}
-              />
-              <TextField
-                label={t('admin.fieldLastName')}
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
+                label={t('admin.accountDisplayName')}
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
                 required
                 fullWidth
                 size="small"
@@ -717,6 +803,35 @@ const EmployeeAccountDialog: React.FunctionComponent<EmployeeAccountDialogProps>
                     : t('admin.employeesAuthEnabled')
                 }
               />
+              {employee.email && !removed ? (
+                <Box>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    disabled={passwordResetBusy}
+                    onClick={() => {
+                      setPasswordError(null)
+                      setResetSent(false)
+                      void onSendPasswordReset(employee.email)
+                        .then(() => setResetSent(true))
+                        .catch((err: unknown) => {
+                          setPasswordError(translateEmployeeCallableError(err, t))
+                        })
+                    }}
+                  >
+                    {passwordResetBusy ? t('admin.saving') : t('admin.employeesSendPasswordLink')}
+                  </Button>
+                  {resetSent ? (
+                    <Typography
+                      role="status"
+                      variant="body2"
+                      sx={{ color: 'success.main', fontWeight: 600, mt: 1 }}
+                    >
+                      {t('admin.employeesPasswordLinkSent')}
+                    </Typography>
+                  ) : null}
+                </Box>
+              ) : null}
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
                 <TextField
                   label={t('admin.accountPassword')}
@@ -781,6 +896,7 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
   onSetBookable,
   onSetAuthDisabled,
   onSetPassword,
+  onSendPasswordReset,
   onSoftRemove,
   employeeWeekly,
   employeeWeeklyLoading,
@@ -800,6 +916,7 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
   linkBusy,
   removeBusy,
   passwordBusy,
+  passwordResetBusy,
   dayExceptionBusy,
 }) => {
   const { t } = useLocale()
@@ -841,9 +958,11 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
           isPrimaryAdmin={isPrimaryAdmin}
           linkableAdmins={linkableAdmins}
           createBusy={createBusy}
+          passwordResetBusy={passwordResetBusy}
           linkBusy={linkBusy}
           onClose={() => setAccessDialogKey(null)}
           onCreateEmployeeAccount={onCreateEmployeeAccount}
+          onSendPasswordReset={onSendPasswordReset}
           onLinkAdminProfile={onLinkAdminProfile}
         />
       ) : null}
@@ -916,11 +1035,13 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
                         bookableBusy={bookableBusy}
                         authBusy={authBusy}
                         passwordBusy={passwordBusy}
+                        passwordResetBusy={passwordResetBusy}
                         removeBusy={removeBusy}
                         onSaveProfile={onSaveProfile}
                         onSetBookable={onSetBookable}
                         onSetAuthDisabled={onSetAuthDisabled}
                         onSetPassword={onSetPassword}
+                        onSendPasswordReset={onSendPasswordReset}
                         onSoftRemove={onSoftRemove}
                         employeeWeekly={employeeWeekly}
                         employeeWeeklyLoading={employeeWeeklyLoading}
