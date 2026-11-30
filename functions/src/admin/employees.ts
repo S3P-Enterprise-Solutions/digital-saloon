@@ -296,6 +296,19 @@ export function validateEmployeeRole(value: unknown): 'admin' | 'employee' {
   return value
 }
 
+export function assertCanChangeEmployeeRole(input: {
+  employeeUid: string
+  callerUid: string
+  userData: Record<string, unknown>
+}): void {
+  if (input.userData.isPrimaryAdmin === true) {
+    throw new HttpsError('failed-precondition', 'Primary salon admin role cannot be changed.')
+  }
+  if (input.employeeUid === input.callerUid) {
+    throw new HttpsError('failed-precondition', 'Cannot change your own role.')
+  }
+}
+
 export const setEmployeeRole = onCall({ region: functionsRegion }, async (request) => {
   const callerUid = await assertPrimaryAdmin(request)
   assertEmployeeManagementFeatureEnabled()
@@ -305,15 +318,22 @@ export const setEmployeeRole = onCall({ region: functionsRegion }, async (reques
   const employeeUid = requireUid(request.data.employeeUid)
   const role = validateEmployeeRole(request.data.role)
 
+  const empSnap = await employeesCol().doc(employeeUid).get()
+  if (!empSnap.exists) {
+    throw new HttpsError('not-found', 'Employee not found.')
+  }
+
   const db = getFirestore()
   const userRef = db.collection('users').doc(employeeUid)
   const userSnap = await userRef.get()
   if (!userSnap.exists) {
     throw new HttpsError('not-found', 'User account not found.')
   }
-  if (userSnap.data()?.isPrimaryAdmin === true || employeeUid === callerUid) {
-    throw new HttpsError('failed-precondition', 'Primary salon admin role cannot be changed.')
-  }
+  assertCanChangeEmployeeRole({
+    employeeUid,
+    callerUid,
+    userData: userSnap.data() ?? {},
+  })
 
   await userRef.update({ role })
   return { ok: true as const, role }

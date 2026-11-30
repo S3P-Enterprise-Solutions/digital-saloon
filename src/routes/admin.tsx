@@ -164,6 +164,10 @@ const AdminLayoutRoute: React.FunctionComponent = () => {
     return <AdminPlaceholderPage title={t('admin.title')} description={t('admin.signInRequired')} />
   }
 
+  if (isEmployee && pathname === '/admin/settings') {
+    return <AdminPlaceholderPage title={t('admin.title')} description={t('admin.loading')} />
+  }
+
   if (!isStaff || (isEmployee && isAdminOnlyPath)) {
     return <AdminPlaceholderPage title={t('admin.title')} description={t('admin.forbidden')} />
   }

@@ -121,7 +121,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
 
       match /settings/{docId} {
-        allow read: if docId == 'homepage' || isStaff();
+        allow read: if docId == 'homepage' || (docId == 'booking' && isStaff()) || isAdmin();
         allow create, update: if isAdmin()
           && (docId != 'booking' || isValidBookingSettings(request.resource.data))
           && (docId != 'homepage' || isValidHomepageConfig(request.resource.data));

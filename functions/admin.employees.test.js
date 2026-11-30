@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  assertCanChangeEmployeeRole,
   assertCanSetEmployeeBookable,
   authDisableEmployeePatch,
   authEnableEmployeePatch,
@@ -20,6 +21,42 @@ test('validateEmployeeRole accepts admin and employee and rejects others', () =>
       assert.equal(error.code, 'invalid-argument')
       return true
     },
+  )
+})
+
+test('assertCanChangeEmployeeRole blocks primary admin and self changes', () => {
+  assert.throws(
+    () =>
+      assertCanChangeEmployeeRole({
+        employeeUid: 'primary-1',
+        callerUid: 'other-admin',
+        userData: { isPrimaryAdmin: true, role: 'admin' },
+      }),
+    (error) => {
+      assert.equal(error.code, 'failed-precondition')
+      assert.match(error.message, /Primary salon admin/)
+      return true
+    },
+  )
+  assert.throws(
+    () =>
+      assertCanChangeEmployeeRole({
+        employeeUid: 'admin-2',
+        callerUid: 'admin-2',
+        userData: { role: 'admin' },
+      }),
+    (error) => {
+      assert.equal(error.code, 'failed-precondition')
+      assert.match(error.message, /own role/)
+      return true
+    },
+  )
+  assert.doesNotThrow(() =>
+    assertCanChangeEmployeeRole({
+      employeeUid: 'emp-1',
+      callerUid: 'primary-1',
+      userData: { role: 'employee' },
+    }),
   )
 })
 
