@@ -65,16 +65,34 @@ test('validateEmployeeAccountInput validates password mode with displayName', ()
   assert.equal(input.password, 'password1')
 })
 
-test('validateEmployeeAccountInput allows invite mode without password', () => {
+test('validateEmployeeAccountInput allows invite mode without password and optional admin role', () => {
   const input = validateEmployeeAccountInput({
     email: 'Invite@Example.com',
     displayName: 'Eleonora',
     mode: 'invite',
+    role: 'admin',
   })
   assert.equal(input.displayName, 'Eleonora')
   assert.equal(input.email, 'invite@example.com')
   assert.equal(input.mode, 'invite')
+  assert.equal(input.role, 'admin')
   assert.equal(input.password, undefined)
+})
+
+test('validateEmployeeAccountInput rejects invalid role', () => {
+  assert.throws(
+    () =>
+      validateEmployeeAccountInput({
+        email: 'x@y.com',
+        displayName: 'Eleonora',
+        mode: 'invite',
+        role: 'operator',
+      }),
+    (error) => {
+      assert.equal(error.code, 'invalid-argument')
+      return true
+    },
+  )
 })
 
 test('validateEmployeeAccountInput rejects missing displayName or invalid mode', () => {

@@ -12,6 +12,7 @@ import {
   setEmployeeAuthDisabled,
   setEmployeeBookable,
   setEmployeePassword,
+  setEmployeeRole,
   softRemoveEmployee,
   updateEmployeeProfile,
 } from './admin/employees'
@@ -95,6 +96,7 @@ export {
   setEmployeeBookable,
   setEmployeeAuthDisabled,
   setEmployeePassword,
+  setEmployeeRole,
   softRemoveEmployee,
   saveEmployeeWorkingHours,
   saveEmployeeDayException,

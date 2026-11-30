@@ -289,6 +289,56 @@ export const setEmployeeAuthDisabled = onCall({ region: functionsRegion }, async
   return { ok: true as const, disabled }
 })
 
+export function validateEmployeeRole(value: unknown): 'admin' | 'employee' {
+  if (value !== 'admin' && value !== 'employee') {
+    throw new HttpsError('invalid-argument', 'role must be admin or employee.')
+  }
+  return value
+}
+
+export function assertCanChangeEmployeeRole(input: {
+  employeeUid: string
+  callerUid: string
+  userData: Record<string, unknown>
+}): void {
+  if (input.userData.isPrimaryAdmin === true) {
+    throw new HttpsError('failed-precondition', 'Primary salon admin role cannot be changed.')
+  }
+  if (input.employeeUid === input.callerUid) {
+    throw new HttpsError('failed-precondition', 'Cannot change your own role.')
+  }
+}
+
+export const setEmployeeRole = onCall({ region: functionsRegion }, async (request) => {
+  const callerUid = await assertPrimaryAdmin(request)
+  assertEmployeeManagementFeatureEnabled()
+  if (!isObject(request.data)) {
+    throw new HttpsError('invalid-argument', 'Invalid payload.')
+  }
+  const employeeUid = requireUid(request.data.employeeUid)
+  const role = validateEmployeeRole(request.data.role)
+
+  const empSnap = await employeesCol().doc(employeeUid).get()
+  if (!empSnap.exists) {
+    throw new HttpsError('not-found', 'Employee not found.')
+  }
+
+  const db = getFirestore()
+  const userRef = db.collection('users').doc(employeeUid)
+  const userSnap = await userRef.get()
+  if (!userSnap.exists) {
+    throw new HttpsError('not-found', 'User account not found.')
+  }
+  assertCanChangeEmployeeRole({
+    employeeUid,
+    callerUid,
+    userData: userSnap.data() ?? {},
+  })
+
+  await userRef.update({ role })
+  return { ok: true as const, role }
+})
+
 export const setEmployeePassword = onCall({ region: functionsRegion }, async (request) => {
   await assertPrimaryAdmin(request)
   assertEmployeeManagementFeatureEnabled()

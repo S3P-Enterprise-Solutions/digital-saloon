@@ -393,6 +393,11 @@ export type Messages = {
   'admin.employeeResendInvite': string
   'admin.employeesSendPasswordLink': string
   'admin.employeesPasswordLinkSent': string
+  'admin.employeesRoleLabel': string
+  'admin.employeesRoleEmployee': string
+  'admin.employeesRoleAdmin': string
+  'admin.employeesRolePrimaryLocked': string
+  'admin.employeesRoleUpdated': string
   'admin.employeesManageTitle': string
   'admin.employeesManageSubtitle': string
   'admin.employeesNavTitle': string
@@ -1165,6 +1170,11 @@ export const de: Messages = {
   'admin.employeeResendInvite': 'E-Mail erneut senden',
   'admin.employeesSendPasswordLink': 'Passwort-Link senden',
   'admin.employeesPasswordLinkSent': 'E-Mail zum Festlegen des Passworts wurde gesendet.',
+  'admin.employeesRoleLabel': 'Rolle',
+  'admin.employeesRoleEmployee': 'Mitarbeiter',
+  'admin.employeesRoleAdmin': 'Admin',
+  'admin.employeesRolePrimaryLocked': 'Die Rolle des Haupt-Admins kann nicht geändert werden.',
+  'admin.employeesRoleUpdated': 'Rolle wurde aktualisiert.',
   'admin.employeesManageTitle': 'Mitarbeiter*innen',
   'admin.employeesManageSubtitle':
     'Buchbare Profile, Dienste und Zugänge für Stylist*innen verwalten.',
@@ -1963,6 +1973,11 @@ export const it: Messages = {
   'admin.employeeResendInvite': 'Invia di nuovo l’e-mail',
   'admin.employeesSendPasswordLink': 'Invia link password',
   'admin.employeesPasswordLinkSent': 'E-mail per impostare la password inviata.',
+  'admin.employeesRoleLabel': 'Ruolo',
+  'admin.employeesRoleEmployee': 'Collaboratore',
+  'admin.employeesRoleAdmin': 'Admin',
+  'admin.employeesRolePrimaryLocked': 'Il ruolo dell’admin principale non può essere modificato.',
+  'admin.employeesRoleUpdated': 'Ruolo aggiornato.',
   'admin.employeesManageTitle': 'Collaboratori',
   'admin.employeesManageSubtitle':
     'Gestisci profili prenotabili, servizi e accessi per gli stilisti.',

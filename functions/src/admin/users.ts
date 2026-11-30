@@ -18,11 +18,13 @@ export function assertEmployeeManagementFeatureEnabled(): void {
 }
 
 export type EmployeeAccountMode = 'invite' | 'password'
+export type StaffAccountRole = 'employee' | 'admin'
 
 export function validateEmployeeAccountInput(data: unknown): {
   email: string
   displayName: string
   mode: EmployeeAccountMode
+  role: StaffAccountRole
   password?: string
 } {
   if (!isObject(data)) {
@@ -31,11 +33,17 @@ export function validateEmployeeAccountInput(data: unknown): {
   const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : ''
   const displayName = typeof data.displayName === 'string' ? data.displayName.trim() : ''
   const rawMode = data.mode
+  const rawRole = data.role
 
   if (rawMode !== undefined && rawMode !== 'invite' && rawMode !== 'password') {
     throw new HttpsError('invalid-argument', 'mode must be invite or password.')
   }
   const mode: EmployeeAccountMode = rawMode ?? 'password'
+
+  if (rawRole !== undefined && rawRole !== 'employee' && rawRole !== 'admin') {
+    throw new HttpsError('invalid-argument', 'role must be employee or admin.')
+  }
+  const role: StaffAccountRole = rawRole ?? 'employee'
 
   if (!email || !email.includes('@')) {
     throw new HttpsError('invalid-argument', 'Valid email is required.')
@@ -45,7 +53,7 @@ export function validateEmployeeAccountInput(data: unknown): {
   }
 
   if (mode === 'invite') {
-    return { email, displayName, mode }
+    return { email, displayName, mode, role }
   }
 
   const password = typeof data.password === 'string' ? data.password : ''
@@ -53,23 +61,24 @@ export function validateEmployeeAccountInput(data: unknown): {
     throw new HttpsError('invalid-argument', 'Password must be at least 8 characters.')
   }
 
-  return { email, displayName, mode, password }
+  return { email, displayName, mode, role, password }
 }
 
 export function buildEmployeeUserDocument(input: {
   email: string
   displayName: string
   createdAt: string
+  role?: StaffAccountRole
 }): {
   email: string
   displayName: string
-  role: 'employee'
+  role: StaffAccountRole
   createdAt: string
 } {
   return {
     email: input.email,
     displayName: input.displayName,
-    role: 'employee',
+    role: input.role ?? 'employee',
     createdAt: input.createdAt,
   }
 }
@@ -232,7 +241,7 @@ export const createFirstSalonAdmin = onCall({ region: functionsRegion }, async (
 export const createEmployeeAccount = onCall({ region: functionsRegion }, async (request) => {
   await assertPrimaryAdmin(request)
   assertEmployeeManagementFeatureEnabled()
-  const { email, displayName, mode, password } = validateEmployeeAccountInput(request.data)
+  const { email, displayName, mode, role, password } = validateEmployeeAccountInput(request.data)
   const db = getFirestore()
   // Invite mode uses an unknown random initial password so the email/password provider is active;
   // Firebase Admin SDK cannot send emails directly, so the client triggers Firebase Auth's built-in
@@ -254,7 +263,7 @@ export const createEmployeeAccount = onCall({ region: functionsRegion }, async (
   }
 
   const createdAt = new Date().toISOString()
-  const userDoc = buildEmployeeUserDocument({ email, displayName, createdAt })
+  const userDoc = buildEmployeeUserDocument({ email, displayName, createdAt, role })
   const employeeDoc = buildEmployeeSalonDocument({
     email,
     displayName,
@@ -281,11 +290,11 @@ export const createEmployeeAccount = onCall({ region: functionsRegion }, async (
     action: 'admin_staff_created',
     source: 'server',
     path: '/admin/employees',
-    details: { targetRole: 'employee', targetEmail: email, mode },
+    details: { targetRole: role, targetEmail: email, mode },
     db,
   })
 
-  return { uid, email, displayName, role: 'employee' as const, createdAt }
+  return { uid, email, displayName, role, createdAt }
 })
 
 export type ManagedUserAccount = {

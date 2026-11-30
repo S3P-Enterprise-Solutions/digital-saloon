@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, CircularProgress } from '@mui/material'
-import { Outlet, createRoute, redirect, useNavigate } from '@tanstack/react-router'
+import { Outlet, createRoute, redirect, useNavigate, useRouterState } from '@tanstack/react-router'
 import * as v from 'valibot'
 
 import { isEmployeeManagementEnabled } from '../brands/employeeManagement'
@@ -35,6 +35,7 @@ import { useCreateEmployeeProfileForAdmin } from '../hooks/useCreateEmployeeProf
 import { useSetEmployeeAuthDisabled } from '../hooks/useSetEmployeeAuthDisabled'
 import { useSetEmployeeBookable } from '../hooks/useSetEmployeeBookable'
 import { useSetEmployeePassword } from '../hooks/useSetEmployeePassword'
+import { useSetEmployeeRole } from '../hooks/useSetEmployeeRole'
 import { useSendEmployeePasswordReset } from '../hooks/useSendEmployeePasswordReset'
 import { useDeleteEmployeeDayException } from '../hooks/useDeleteEmployeeDayException'
 import { useSaveEmployeeDayException } from '../hooks/useSaveEmployeeDayException'
@@ -121,16 +122,37 @@ const AdminSettingsPage = lazy(() =>
   import('../pages/admin/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })),
 )
 
+const ADMIN_ONLY_PATHS = [
+  '/admin/settings',
+  '/admin/services',
+  '/admin/opening-hours',
+  '/admin/holidays',
+  '/admin/homepage',
+  '/admin/employees',
+  '/admin/activity-logs',
+]
+
 const AdminLayoutRoute: React.FunctionComponent = () => {
   const { user, isOperator, isLoading: authLoading } = useAuth()
   const profile = useUserProfile(!isOperator && user ? user.uid : null)
   const navigate = useNavigate()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const role = profile.data?.role
+  const isStaff = isOperator || role === 'admin' || role === 'employee'
+  const isEmployee = !isOperator && role === 'employee'
+  const isAdminOnlyPath = ADMIN_ONLY_PATHS.some((path) => pathname.startsWith(path))
 
   useEffect(() => {
     if (!authLoading && user === null) {
       void navigate({ to: '/login', search: { redirect: '/admin' } })
     }
   }, [authLoading, user, navigate])
+
+  useEffect(() => {
+    if (isEmployee && pathname === '/admin/settings') {
+      void navigate({ to: '/employee', replace: true })
+    }
+  }, [isEmployee, pathname, navigate])
 
   const { t } = useLocale()
 
@@ -142,7 +164,11 @@ const AdminLayoutRoute: React.FunctionComponent = () => {
     return <AdminPlaceholderPage title={t('admin.title')} description={t('admin.signInRequired')} />
   }
 
-  if (!isOperator && profile.data?.role !== 'admin') {
+  if (isEmployee && pathname === '/admin/settings') {
+    return <AdminPlaceholderPage title={t('admin.title')} description={t('admin.loading')} />
+  }
+
+  if (!isStaff || (isEmployee && isAdminOnlyPath)) {
     return <AdminPlaceholderPage title={t('admin.title')} description={t('admin.forbidden')} />
   }
 
@@ -1243,6 +1269,7 @@ export const adminEmployeesRoute = createRoute({
     const setBookable = useSetEmployeeBookable()
     const setAuthDisabled = useSetEmployeeAuthDisabled()
     const setPassword = useSetEmployeePassword()
+    const setRole = useSetEmployeeRole()
     const sendPasswordReset = useSendEmployeePasswordReset()
     const softRemove = useSoftRemoveEmployee()
     const saveWeeklyWorkingHours = useSaveEmployeeWeeklyWorkingHours()
@@ -1266,6 +1293,7 @@ export const adminEmployeesRoute = createRoute({
         employees={employeesQuery.data}
         isLoading={employeesQuery.isLoading}
         isError={employeesQuery.isError}
+        adminStaff={staffOverview.data?.staff ?? []}
         linkableAdmins={linkableAdmins}
         services={services.data}
         servicesLoading={services.isLoading}
@@ -1290,6 +1318,9 @@ export const adminEmployeesRoute = createRoute({
         }}
         onSetPassword={async (employeeUid, password) => {
           await setPassword.mutateAsync({ employeeUid, password })
+        }}
+        onSetRole={async (employeeUid, role) => {
+          await setRole.mutateAsync({ employeeUid, role })
         }}
         onSendPasswordReset={async (email) => {
           await sendPasswordReset.mutateAsync(email)
@@ -1326,6 +1357,7 @@ export const adminEmployeesRoute = createRoute({
         linkBusy={linkProfile.isPending}
         removeBusy={softRemove.isPending}
         passwordBusy={setPassword.isPending}
+        roleBusy={setRole.isPending}
         passwordResetBusy={sendPasswordReset.isPending}
         dayExceptionBusy={saveDayException.isPending || deleteDayException.isPending}
       />

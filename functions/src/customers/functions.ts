@@ -1,7 +1,7 @@
 import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 
-import { assertAdmin } from '../authz'
+import { assertStaff } from '../authz'
 import { functionsRegion, getSalonId } from '../config'
 import { isObject } from '../schemas'
 import {
@@ -86,7 +86,7 @@ function minutesBetween(startAt: string, endAt: string): number {
 }
 
 export const listCustomers = onCall({ region: functionsRegion }, async (request) => {
-  await assertAdmin(request)
+  await assertStaff(request)
   const search =
     isObject(request.data) && typeof request.data.search === 'string'
       ? request.data.search.trim().toLowerCase()
@@ -244,7 +244,7 @@ async function loadCustomerHistory(
 }
 
 export const getCustomerDetail = onCall({ region: functionsRegion }, async (request) => {
-  await assertAdmin(request)
+  await assertStaff(request)
   if (!isObject(request.data) || typeof request.data.customerId !== 'string') {
     throw new HttpsError('invalid-argument', 'customerId is required.')
   }
@@ -273,7 +273,7 @@ export const getCustomerDetail = onCall({ region: functionsRegion }, async (requ
 })
 
 export const lookupCustomerContext = onCall({ region: functionsRegion }, async (request) => {
-  await assertAdmin(request)
+  await assertStaff(request)
   if (!isObject(request.data)) {
     throw new HttpsError('invalid-argument', 'Invalid payload.')
   }
@@ -343,7 +343,7 @@ export const lookupCustomerContext = onCall({ region: functionsRegion }, async (
 })
 
 export const saveCustomer = onCall({ region: functionsRegion }, async (request) => {
-  await assertAdmin(request)
+  await assertStaff(request)
   if (!isObject(request.data)) {
     throw new HttpsError('invalid-argument', 'Invalid payload.')
   }
@@ -438,7 +438,7 @@ export const saveCustomer = onCall({ region: functionsRegion }, async (request) 
 })
 
 export const archiveCustomer = onCall({ region: functionsRegion }, async (request) => {
-  await assertAdmin(request)
+  await assertStaff(request)
   if (!isObject(request.data) || typeof request.data.customerId !== 'string') {
     throw new HttpsError('invalid-argument', 'customerId is required.')
   }

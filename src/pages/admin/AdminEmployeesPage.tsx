@@ -38,6 +38,7 @@ import type {
   CreateEmployeeAccountResult,
   EmployeeAccountInput,
   EmployeeAccountMode,
+  StaffAccountRole,
   StaffMember,
 } from '../../data/adminAccessApi'
 import { EmployeeDayExceptionForm } from '../../components/EmployeeDayExceptionForm'
@@ -59,6 +60,7 @@ export type AdminEmployeesPageProps = {
   employees: EmployeeWithId[] | undefined
   isLoading: boolean
   isError: boolean
+  adminStaff: StaffMember[]
   linkableAdmins: StaffMember[]
   services: ServiceWithId[] | undefined
   servicesLoading: boolean
@@ -76,6 +78,7 @@ export type AdminEmployeesPageProps = {
   onSetBookable: (employeeUid: string, active: boolean) => Promise<void>
   onSetAuthDisabled: (employeeUid: string, disabled: boolean) => Promise<void>
   onSetPassword: (employeeUid: string, password: string) => Promise<void>
+  onSetRole: (employeeUid: string, role: StaffAccountRole) => Promise<void>
   onSendPasswordReset: (email: string) => Promise<void>
   onSoftRemove: (employeeUid: string) => Promise<void>
   employeeWeekly: EmployeeWorkingHoursByWeekday | undefined
@@ -102,6 +105,7 @@ export type AdminEmployeesPageProps = {
   linkBusy: boolean
   removeBusy: boolean
   passwordBusy: boolean
+  roleBusy: boolean
   passwordResetBusy: boolean
   dayExceptionBusy: boolean
 }
@@ -118,6 +122,7 @@ const CreateAccountSection: React.FunctionComponent<{
   const { t } = useLocale()
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
+  const [role, setRole] = useState<StaffAccountRole>('employee')
   const [mode, setMode] = useState<EmployeeAccountMode>('invite')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -133,12 +138,13 @@ const CreateAccountSection: React.FunctionComponent<{
         setDone(null)
         const payload: EmployeeAccountInput =
           mode === 'invite'
-            ? { mode: 'invite', displayName, email }
-            : { mode: 'password', displayName, email, password }
+            ? { mode: 'invite', displayName, email, role }
+            : { mode: 'password', displayName, email, password, role }
         void onCreate(payload)
           .then((result) => {
             setDisplayName('')
             setEmail('')
+            setRole('employee')
             setPassword('')
             if (mode === 'invite') {
               setDone(
@@ -179,6 +185,17 @@ const CreateAccountSection: React.FunctionComponent<{
           fullWidth
           size="small"
         />
+        <TextField
+          select
+          label={t('admin.employeesRoleLabel')}
+          value={role}
+          onChange={(e) => setRole(e.target.value === 'admin' ? 'admin' : 'employee')}
+          fullWidth
+          size="small"
+        >
+          <MenuItem value="employee">{t('admin.employeesRoleEmployee')}</MenuItem>
+          <MenuItem value="admin">{t('admin.employeesRoleAdmin')}</MenuItem>
+        </TextField>
         <FormControl component="fieldset">
           <FormLabel component="legend" sx={{ fontSize: '0.875rem' }}>
             {t('admin.employeeCreateModeLabel')}
@@ -439,6 +456,8 @@ const EditorSection: React.FunctionComponent<EditorSectionProps> = ({ title, hin
 
 type EmployeeEditorProps = {
   employee: EmployeeWithId
+  employeeRole: StaffAccountRole
+  isEmployeePrimaryAdmin: boolean
   services: ServiceWithId[] | undefined
   servicesLoading: boolean
   isPrimaryAdmin: boolean
@@ -446,12 +465,14 @@ type EmployeeEditorProps = {
   bookableBusy: boolean
   authBusy: boolean
   passwordBusy: boolean
+  roleBusy: boolean
   passwordResetBusy: boolean
   removeBusy: boolean
   onSaveProfile: AdminEmployeesPageProps['onSaveProfile']
   onSetBookable: AdminEmployeesPageProps['onSetBookable']
   onSetAuthDisabled: AdminEmployeesPageProps['onSetAuthDisabled']
   onSetPassword: AdminEmployeesPageProps['onSetPassword']
+  onSetRole: AdminEmployeesPageProps['onSetRole']
   onSendPasswordReset: AdminEmployeesPageProps['onSendPasswordReset']
   onSoftRemove: AdminEmployeesPageProps['onSoftRemove']
   employeeWeekly: EmployeeWorkingHoursByWeekday | undefined
@@ -470,6 +491,8 @@ type EmployeeEditorProps = {
 
 const EmployeeEditor: React.FunctionComponent<EmployeeEditorProps> = ({
   employee,
+  employeeRole,
+  isEmployeePrimaryAdmin,
   services,
   servicesLoading,
   isPrimaryAdmin,
@@ -477,12 +500,14 @@ const EmployeeEditor: React.FunctionComponent<EmployeeEditorProps> = ({
   bookableBusy,
   authBusy,
   passwordBusy,
+  roleBusy,
   passwordResetBusy,
   removeBusy,
   onSaveProfile,
   onSetBookable,
   onSetAuthDisabled,
   onSetPassword,
+  onSetRole,
   onSendPasswordReset,
   onSoftRemove,
   employeeWeekly,
@@ -663,17 +688,21 @@ const EmployeeEditor: React.FunctionComponent<EmployeeEditorProps> = ({
           <EmployeeAccountDialog
             key={accountDialogKey}
             employee={employee}
+            employeeRole={employeeRole}
+            isEmployeePrimaryAdmin={isEmployeePrimaryAdmin}
             removed={removed}
             isPrimaryAdmin={isPrimaryAdmin}
             profileBusy={profileBusy}
             authBusy={authBusy}
             passwordBusy={passwordBusy}
+            roleBusy={roleBusy}
             passwordResetBusy={passwordResetBusy}
             removeBusy={removeBusy}
             onClose={() => setAccountDialogKey(null)}
             onSaveProfile={onSaveProfile}
             onSetAuthDisabled={onSetAuthDisabled}
             onSetPassword={onSetPassword}
+            onSetRole={onSetRole}
             onSendPasswordReset={onSendPasswordReset}
             onSoftRemove={async () => {
               setRemoveError(null)
@@ -693,34 +722,42 @@ const EmployeeEditor: React.FunctionComponent<EmployeeEditorProps> = ({
 
 type EmployeeAccountDialogProps = {
   employee: EmployeeWithId
+  employeeRole: StaffAccountRole
+  isEmployeePrimaryAdmin: boolean
   removed: boolean
   isPrimaryAdmin: boolean
   profileBusy: boolean
   authBusy: boolean
   passwordBusy: boolean
+  roleBusy: boolean
   passwordResetBusy: boolean
   removeBusy: boolean
   onClose: () => void
   onSaveProfile: AdminEmployeesPageProps['onSaveProfile']
   onSetAuthDisabled: AdminEmployeesPageProps['onSetAuthDisabled']
   onSetPassword: AdminEmployeesPageProps['onSetPassword']
+  onSetRole: AdminEmployeesPageProps['onSetRole']
   onSendPasswordReset: AdminEmployeesPageProps['onSendPasswordReset']
   onSoftRemove: () => Promise<void>
 }
 
 const EmployeeAccountDialog: React.FunctionComponent<EmployeeAccountDialogProps> = ({
   employee,
+  employeeRole,
+  isEmployeePrimaryAdmin,
   removed,
   isPrimaryAdmin,
   profileBusy,
   authBusy,
   passwordBusy,
+  roleBusy,
   passwordResetBusy,
   removeBusy,
   onClose,
   onSaveProfile,
   onSetAuthDisabled,
   onSetPassword,
+  onSetRole,
   onSendPasswordReset,
   onSoftRemove,
 }) => {
@@ -730,6 +767,8 @@ const EmployeeAccountDialog: React.FunctionComponent<EmployeeAccountDialogProps>
   const [password, setPassword] = useState('')
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [resetSent, setResetSent] = useState(false)
+  const [roleError, setRoleError] = useState<string | null>(null)
+  const [roleSaved, setRoleSaved] = useState(false)
 
   return (
     <Dialog
@@ -787,6 +826,41 @@ const EmployeeAccountDialog: React.FunctionComponent<EmployeeAccountDialogProps>
               <Typography variant="body2" color="text.secondary">
                 {t('admin.employeesAuthHint')}
               </Typography>
+              <TextField
+                select
+                label={t('admin.employeesRoleLabel')}
+                value={employeeRole}
+                disabled={isEmployeePrimaryAdmin || roleBusy || removed}
+                helperText={
+                  isEmployeePrimaryAdmin ? t('admin.employeesRolePrimaryLocked') : undefined
+                }
+                onChange={(event) => {
+                  const nextRole: StaffAccountRole =
+                    event.target.value === 'admin' ? 'admin' : 'employee'
+                  setRoleError(null)
+                  setRoleSaved(false)
+                  void onSetRole(employee.id, nextRole)
+                    .then(() => setRoleSaved(true))
+                    .catch((err: unknown) => {
+                      setRoleError(translateEmployeeCallableError(err, t))
+                    })
+                }}
+                fullWidth
+                size="small"
+              >
+                <MenuItem value="employee">{t('admin.employeesRoleEmployee')}</MenuItem>
+                <MenuItem value="admin">{t('admin.employeesRoleAdmin')}</MenuItem>
+              </TextField>
+              {roleError ? <Alert severity="error">{roleError}</Alert> : null}
+              {roleSaved ? (
+                <Typography
+                  role="status"
+                  variant="body2"
+                  sx={{ color: 'success.main', fontWeight: 600 }}
+                >
+                  {t('admin.employeesRoleUpdated')}
+                </Typography>
+              ) : null}
               <FormControlLabel
                 control={
                   <Switch
@@ -883,6 +957,7 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
   employees,
   isLoading,
   isError,
+  adminStaff,
   linkableAdmins,
   services,
   servicesLoading,
@@ -896,6 +971,7 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
   onSetBookable,
   onSetAuthDisabled,
   onSetPassword,
+  onSetRole,
   onSendPasswordReset,
   onSoftRemove,
   employeeWeekly,
@@ -916,12 +992,14 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
   linkBusy,
   removeBusy,
   passwordBusy,
+  roleBusy,
   passwordResetBusy,
   dayExceptionBusy,
 }) => {
   const { t } = useLocale()
   const [accessDialogKey, setAccessDialogKey] = useState<number | null>(null)
   const selected = employees?.find((emp) => emp.id === selectedEmployeeId) ?? null
+  const adminByUid = new Map(adminStaff.map((member) => [member.uid, member]))
 
   return (
     <Stack spacing={3} sx={{ maxWidth: 860 }}>
@@ -1006,6 +1084,13 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
                       <Typography variant="body2" color="text.secondary">
                         {emp.email}
                       </Typography>
+                      {adminByUid.has(emp.id) ? (
+                        <Chip
+                          size="small"
+                          variant="outlined"
+                          label={t('admin.employeesRoleAdmin')}
+                        />
+                      ) : null}
                       {emp.active ? (
                         <Chip size="small" color="success" label={t('admin.employeesBookableOn')} />
                       ) : (
@@ -1028,6 +1113,10 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
                       <EmployeeEditor
                         key={selected.updatedAt}
                         employee={selected}
+                        employeeRole={adminByUid.has(selected.id) ? 'admin' : 'employee'}
+                        isEmployeePrimaryAdmin={
+                          adminByUid.get(selected.id)?.isPrimaryAdmin === true
+                        }
                         services={services}
                         servicesLoading={servicesLoading}
                         isPrimaryAdmin={isPrimaryAdmin}
@@ -1035,12 +1124,14 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
                         bookableBusy={bookableBusy}
                         authBusy={authBusy}
                         passwordBusy={passwordBusy}
+                        roleBusy={roleBusy}
                         passwordResetBusy={passwordResetBusy}
                         removeBusy={removeBusy}
                         onSaveProfile={onSaveProfile}
                         onSetBookable={onSetBookable}
                         onSetAuthDisabled={onSetAuthDisabled}
                         onSetPassword={onSetPassword}
+                        onSetRole={onSetRole}
                         onSendPasswordReset={onSendPasswordReset}
                         onSoftRemove={onSoftRemove}
                         employeeWeekly={employeeWeekly}
