@@ -2,12 +2,7 @@ import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 
-import {
-  assertAdmin,
-  assertAdminOrEmployeeSelf,
-  assertEmployee,
-  assertPrimaryAdmin,
-} from '../authz'
+import { assertAdmin, assertAdminOrEmployeeSelf, assertEmployee } from '../authz'
 import { functionsRegion, getSalonId, isEmployeeManagementEnabled } from '../config'
 import { assertValidIntervals, type TimeInterval } from '../domain/workingHoursValidation'
 import type { Weekday } from '../domain/types'
@@ -150,12 +145,13 @@ export const createEmployeeProfileForAdmin = onCall(
 
     const db = getFirestore()
     const userSnap = await db.collection('users').doc(adminUid).get()
-    if (!userSnap.exists || userSnap.data()?.role !== 'admin') {
-      throw new HttpsError('failed-precondition', 'Target user must be an admin.')
+    const targetRole = userSnap.data()?.role
+    if (!userSnap.exists || (targetRole !== 'admin' && targetRole !== 'employee')) {
+      throw new HttpsError('failed-precondition', 'Target user must be an admin or employee.')
     }
     const email = String(userSnap.data()?.email ?? '')
     if (!email) {
-      throw new HttpsError('failed-precondition', 'Admin user must have an email.')
+      throw new HttpsError('failed-precondition', 'Staff user must have an email.')
     }
 
     const empRef = employeesCol().doc(adminUid)
@@ -183,7 +179,7 @@ export const createEmployeeProfileForAdmin = onCall(
       updatedAt: createdAt,
     })
 
-    return { uid: adminUid, displayName, role: 'admin' as const }
+    return { uid: adminUid, displayName, role: targetRole }
   },
 )
 
@@ -260,8 +256,43 @@ export const setEmployeeBookable = onCall({ region: functionsRegion }, async (re
   return { ok: true as const, active }
 })
 
+export function assertCanManageStaffAccount(input: {
+  employeeUid: string
+  callerUid: string
+  userData: Record<string, unknown>
+  targetIsOperator?: boolean
+}): void {
+  if (input.targetIsOperator === true) {
+    throw new HttpsError('failed-precondition', 'Operator account cannot be modified.')
+  }
+  if (input.userData.isPrimaryAdmin === true) {
+    throw new HttpsError('failed-precondition', 'Primary salon admin account cannot be modified.')
+  }
+  if (input.employeeUid === input.callerUid) {
+    throw new HttpsError('failed-precondition', 'Cannot modify your own account.')
+  }
+}
+
+async function assertTargetStaffAccountManageable(
+  employeeUid: string,
+  callerUid: string,
+): Promise<void> {
+  const [userSnap, authUser] = await Promise.all([
+    getFirestore().collection('users').doc(employeeUid).get(),
+    getAuth()
+      .getUser(employeeUid)
+      .catch(() => null),
+  ])
+  assertCanManageStaffAccount({
+    employeeUid,
+    callerUid,
+    userData: userSnap.exists ? (userSnap.data() ?? {}) : {},
+    targetIsOperator: authUser?.customClaims?.operator === true,
+  })
+}
+
 export const setEmployeeAuthDisabled = onCall({ region: functionsRegion }, async (request) => {
-  await assertPrimaryAdmin(request)
+  const callerUid = await assertAdmin(request)
   assertEmployeeManagementFeatureEnabled()
   if (!isObject(request.data)) {
     throw new HttpsError('invalid-argument', 'Invalid payload.')
@@ -277,6 +308,8 @@ export const setEmployeeAuthDisabled = onCall({ region: functionsRegion }, async
   if (!snap.exists) {
     throw new HttpsError('not-found', 'Employee not found.')
   }
+
+  await assertTargetStaffAccountManageable(employeeUid, callerUid)
 
   const at = nowIso()
   if (disabled) {
@@ -310,7 +343,7 @@ export function assertCanChangeEmployeeRole(input: {
 }
 
 export const setEmployeeRole = onCall({ region: functionsRegion }, async (request) => {
-  const callerUid = await assertPrimaryAdmin(request)
+  const callerUid = await assertAdmin(request)
   assertEmployeeManagementFeatureEnabled()
   if (!isObject(request.data)) {
     throw new HttpsError('invalid-argument', 'Invalid payload.')
@@ -325,9 +358,17 @@ export const setEmployeeRole = onCall({ region: functionsRegion }, async (reques
 
   const db = getFirestore()
   const userRef = db.collection('users').doc(employeeUid)
-  const userSnap = await userRef.get()
+  const [userSnap, authUser] = await Promise.all([
+    userRef.get(),
+    getAuth()
+      .getUser(employeeUid)
+      .catch(() => null),
+  ])
   if (!userSnap.exists) {
     throw new HttpsError('not-found', 'User account not found.')
+  }
+  if (authUser?.customClaims?.operator === true) {
+    throw new HttpsError('failed-precondition', 'Operator account cannot be modified.')
   }
   assertCanChangeEmployeeRole({
     employeeUid,
@@ -340,7 +381,7 @@ export const setEmployeeRole = onCall({ region: functionsRegion }, async (reques
 })
 
 export const setEmployeePassword = onCall({ region: functionsRegion }, async (request) => {
-  await assertPrimaryAdmin(request)
+  const callerUid = await assertAdmin(request)
   assertEmployeeManagementFeatureEnabled()
   if (!isObject(request.data)) {
     throw new HttpsError('invalid-argument', 'Invalid payload.')
@@ -354,12 +395,13 @@ export const setEmployeePassword = onCall({ region: functionsRegion }, async (re
   if (!empSnap.exists) {
     throw new HttpsError('not-found', 'Employee not found.')
   }
+  await assertTargetStaffAccountManageable(employeeUid, callerUid)
   await getAuth().updateUser(employeeUid, { password })
   return { ok: true as const }
 })
 
 export const softRemoveEmployee = onCall({ region: functionsRegion }, async (request) => {
-  await assertPrimaryAdmin(request)
+  const callerUid = await assertAdmin(request)
   assertEmployeeManagementFeatureEnabled()
   if (!isObject(request.data)) {
     throw new HttpsError('invalid-argument', 'Invalid payload.')
@@ -371,6 +413,8 @@ export const softRemoveEmployee = onCall({ region: functionsRegion }, async (req
   if (!snap.exists) {
     throw new HttpsError('not-found', 'Employee not found.')
   }
+
+  await assertTargetStaffAccountManageable(employeeUid, callerUid)
 
   const at = nowIso()
   await getAuth().updateUser(employeeUid, { disabled: true })

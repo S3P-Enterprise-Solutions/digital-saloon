@@ -3,7 +3,7 @@ import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 
-import { assertAdmin, assertOperator, assertPrimaryAdmin } from '../authz'
+import { assertAdmin, assertOperator } from '../authz'
 import { functionsRegion, getSalonId, isEmployeeManagementEnabled } from '../config'
 import { recordActivityLog } from '../logging/activityLog'
 import { isObject } from '../schemas'
@@ -135,6 +135,7 @@ export type StaffOverviewMember = {
   uid: string
   email: string
   displayName: string
+  role?: StaffAccountRole
   isPrimaryAdmin: boolean
   createdAt: string
 }
@@ -151,13 +152,17 @@ export function buildStaffOverviewResponse(staff: StaffOverviewMember[]): {
 
 export const getStaffOverview = onCall({ region: functionsRegion }, async (request) => {
   await assertAdmin(request)
-  const snap = await getFirestore().collection('users').where('role', '==', 'admin').get()
-  const staff = snap.docs.map((docSnap) => {
+  const snap = await getFirestore()
+    .collection('users')
+    .where('role', 'in', ['admin', 'employee'])
+    .get()
+  const staff: StaffOverviewMember[] = snap.docs.map((docSnap) => {
     const d = docSnap.data()
     return {
       uid: docSnap.id,
       email: String(d.email ?? ''),
       displayName: String(d.displayName ?? ''),
+      role: d.role === 'employee' ? 'employee' : 'admin',
       isPrimaryAdmin: d.isPrimaryAdmin === true,
       createdAt: String(d.createdAt ?? ''),
     }
@@ -239,7 +244,7 @@ export const createFirstSalonAdmin = onCall({ region: functionsRegion }, async (
 })
 
 export const createEmployeeAccount = onCall({ region: functionsRegion }, async (request) => {
-  await assertPrimaryAdmin(request)
+  await assertAdmin(request)
   assertEmployeeManagementFeatureEnabled()
   const { email, displayName, mode, role, password } = validateEmployeeAccountInput(request.data)
   const db = getFirestore()

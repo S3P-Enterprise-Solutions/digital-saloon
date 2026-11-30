@@ -411,6 +411,8 @@ export type Messages = {
   'admin.employeesRoleEmployee': string
   'admin.employeesRoleAdmin': string
   'admin.employeesRolePrimaryLocked': string
+  'admin.employeesRoleSelfLocked': string
+  'admin.employeesSelfAccountLocked': string
   'admin.employeesRoleUpdated': string
   'admin.employeesManageTitle': string
   'admin.employeesManageSubtitle': string
@@ -426,6 +428,9 @@ export type Messages = {
   'admin.employeesLinkAdminButton': string
   'admin.employeesLinkAdminDone': string
   'admin.employeesNoLinkableAdmins': string
+  'admin.employeesUnlinkedTitle': string
+  'admin.employeesUnlinkedHint': string
+  'admin.employeesUnlinkedAddButton': string
   'admin.employeesListTitle': string
   'admin.employeesLoadError': string
   'admin.employeesListEmpty': string
@@ -615,6 +620,7 @@ export type Messages = {
   'admin.googleCalendarReadOnlyWarning': string
   'admin.googleCalendarConnectedBanner': string
   'admin.googleCalendarSyncNow': string
+  'admin.googleCalendarSyncing': string
   'admin.googleCalendarSyncResult': string
   'admin.googleCalendarLastSync': string
   'admin.googleCalendarImportHistory': string
@@ -1208,6 +1214,9 @@ export const de: Messages = {
   'admin.employeesRoleEmployee': 'Mitarbeiter',
   'admin.employeesRoleAdmin': 'Admin',
   'admin.employeesRolePrimaryLocked': 'Die Rolle des Haupt-Admins kann nicht geändert werden.',
+  'admin.employeesRoleSelfLocked': 'Die eigene Rolle kann nicht geändert werden.',
+  'admin.employeesSelfAccountLocked':
+    'Das eigene Konto kann hier nicht deaktiviert oder entfernt werden.',
   'admin.employeesRoleUpdated': 'Rolle wurde aktualisiert.',
   'admin.employeesManageTitle': 'Mitarbeiter*innen',
   'admin.employeesManageSubtitle':
@@ -1226,6 +1235,10 @@ export const de: Messages = {
   'admin.employeesLinkAdminButton': 'Buchbares Profil anlegen',
   'admin.employeesLinkAdminDone': 'Profil wurde verknüpft.',
   'admin.employeesNoLinkableAdmins': 'Alle Admin-Konten haben bereits ein Mitarbeiter-Dokument.',
+  'admin.employeesUnlinkedTitle': 'Bestehende Konten ohne Mitarbeiterprofil',
+  'admin.employeesUnlinkedHint':
+    'Diese Zugänge existieren bereits, erscheinen aber erst in der Mitarbeiterliste und im Kalender, sobald ein Mitarbeiterprofil angelegt wird.',
+  'admin.employeesUnlinkedAddButton': 'Zu Mitarbeitern hinzufügen',
   'admin.employeesListTitle': 'Alle Profile',
   'admin.employeesLoadError': 'Mitarbeiter konnten nicht geladen werden.',
   'admin.employeesListEmpty': 'Noch keine Mitarbeiter-Profile vorhanden.',
@@ -1433,6 +1446,7 @@ export const de: Messages = {
     'Dieser Kalender ist nur lesend freigegeben. Externe Termine werden blockiert, aber neue Buchungen können erst nach Freigabe mit „Änderungen an Terminen vornehmen“ eingetragen werden.',
   'admin.googleCalendarConnectedBanner': 'Google Kalender wurde erfolgreich verbunden.',
   'admin.googleCalendarSyncNow': 'Jetzt synchronisieren',
+  'admin.googleCalendarSyncing': 'Synchronisiere…',
   'admin.googleCalendarSyncResult':
     'Synchronisiert: {blocked} externe Termine, {pushed} Buchungen übertragen.',
   'admin.googleCalendarLastSync': 'Letzte Synchronisierung: {time}',
@@ -2030,6 +2044,9 @@ export const it: Messages = {
   'admin.employeesRoleEmployee': 'Collaboratore',
   'admin.employeesRoleAdmin': 'Admin',
   'admin.employeesRolePrimaryLocked': 'Il ruolo dell’admin principale non può essere modificato.',
+  'admin.employeesRoleSelfLocked': 'Il proprio ruolo non può essere modificato.',
+  'admin.employeesSelfAccountLocked':
+    'Il proprio account non può essere disattivato o rimosso da qui.',
   'admin.employeesRoleUpdated': 'Ruolo aggiornato.',
   'admin.employeesManageTitle': 'Collaboratori',
   'admin.employeesManageSubtitle':
@@ -2048,6 +2065,10 @@ export const it: Messages = {
   'admin.employeesLinkAdminButton': 'Crea profilo prenotabile',
   'admin.employeesLinkAdminDone': 'Profilo collegato.',
   'admin.employeesNoLinkableAdmins': 'Tutti gli admin hanno già un documento collaboratore.',
+  'admin.employeesUnlinkedTitle': 'Account esistenti senza profilo collaboratore',
+  'admin.employeesUnlinkedHint':
+    'Questi account esistono già, ma compaiono nell’elenco collaboratori e nel calendario solo dopo aver creato il profilo.',
+  'admin.employeesUnlinkedAddButton': 'Aggiungi ai collaboratori',
   'admin.employeesListTitle': 'Tutti i profili',
   'admin.employeesLoadError': 'Impossibile caricare i collaboratori.',
   'admin.employeesListEmpty': 'Nessun profilo collaboratore presente.',
@@ -2250,6 +2271,7 @@ export const it: Messages = {
     'Questo calendario è condiviso in sola lettura. Gli impegni esterni vengono bloccati, ma le nuove prenotazioni saranno sincronizzate solo con l’autorizzazione "Apportare modifiche agli eventi".',
   'admin.googleCalendarConnectedBanner': 'Google Calendar collegato con successo.',
   'admin.googleCalendarSyncNow': 'Sincronizza ora',
+  'admin.googleCalendarSyncing': 'Sincronizzazione…',
   'admin.googleCalendarSyncResult':
     'Sincronizzato: {blocked} eventi esterni, {pushed} prenotazioni inviate.',
   'admin.googleCalendarLastSync': 'Ultima sincronizzazione: {time}',

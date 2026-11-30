@@ -7,6 +7,7 @@ export type StaffMember = {
   uid: string
   email: string
   displayName: string
+  role?: StaffAccountRole
   isPrimaryAdmin: boolean
   createdAt: string
 }

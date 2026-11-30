@@ -270,6 +270,29 @@ export const AppShell: React.FunctionComponent<AppShellProps> = ({
             )}
           </nav>
         </Container>
+        {email ? (
+          <Box
+            sx={{
+              borderTop: 1,
+              borderColor: 'divider',
+              bgcolor: brand.stone,
+            }}
+          >
+            <Container maxWidth="lg" sx={{ py: 0.5, display: 'flex', justifyContent: 'flex-end' }}>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {t('nav.signedInAs', { email })}
+              </Typography>
+            </Container>
+          </Box>
+        ) : null}
       </Header>
 
       {!isOnline ? (
