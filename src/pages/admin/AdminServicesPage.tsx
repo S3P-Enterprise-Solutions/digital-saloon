@@ -7,7 +7,6 @@ import {
   Checkbox,
   CircularProgress,
   FormControl,
-  FormControlLabel,
   FormHelperText,
   IconButton,
   InputAdornment,
@@ -18,35 +17,72 @@ import {
   Select,
   type SelectChangeEvent,
   Stack,
-  Switch,
   TextField,
   Typography,
 } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
+import GroupOutlinedIcon from '@mui/icons-material/GroupOutlined'
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp'
 
 import { fieldIssueMessages } from '../../components/fieldIssueMessages'
+import type { ServiceBookingMode } from '../../data/schemas'
 import {
   bilingualServiceName,
+  eligibleEmployeesForService,
   emptyServiceFormInput,
   formatServiceDurationRange,
   nextServiceSortOrder,
+  resolveServiceBookingMode,
   serviceFormInputOf,
   sortServicesByOrder,
   validateServiceForm,
   type ServiceDraft,
+  type ServiceEmployeeSummary,
   type ServiceFormDraft,
   type ServiceFormField,
   type ServiceFormInput,
 } from '../../data/serviceForm'
 import type { ServiceWithId } from '../../data/services'
-import { useLocale } from '../../i18n'
+import { useLocale, type MessageKey } from '../../i18n'
 import { ServiceEditor, ServiceList, ServiceRow } from './AdminServicesPage.styles'
 
-export type ServiceEmployeeOption = {
-  id: string
-  displayName: string
+export type ServiceEmployeeOption = ServiceEmployeeSummary
+
+const BOOKING_MODE_OPTIONS: ReadonlyArray<{
+  value: ServiceBookingMode
+  labelKey: MessageKey
+  hintKey: MessageKey
+  className: string
+}> = [
+  {
+    value: 'ONLINE',
+    labelKey: 'admin.bookingModeOnline',
+    hintKey: 'admin.bookingModeOnlineHint',
+    className: 'service-mode is-online',
+  },
+  {
+    value: 'REQUEST_WITH_DATE',
+    labelKey: 'admin.bookingModeRequestWithDate',
+    hintKey: 'admin.bookingModeRequestWithDateHint',
+    className: 'service-mode is-request-date',
+  },
+  {
+    value: 'REQUEST_NO_DATE',
+    labelKey: 'admin.bookingModeRequestNoDate',
+    hintKey: 'admin.bookingModeRequestNoDateHint',
+    className: 'service-mode is-request-nodate',
+  },
+  {
+    value: 'DISABLED',
+    labelKey: 'admin.bookingModeDisabled',
+    hintKey: 'admin.bookingModeDisabledHint',
+    className: 'service-mode is-disabled',
+  },
+]
+
+function bookingModeOptionOf(mode: ServiceBookingMode) {
+  return BOOKING_MODE_OPTIONS.find((option) => option.value === mode) ?? BOOKING_MODE_OPTIONS[0]!
 }
 
 export type AdminServicesPageProps = {
@@ -89,9 +125,16 @@ const ServiceEditorForm: React.FunctionComponent<ServiceEditorFormProps> = ({
   const [values, setValues] = useState(initial)
   const [errors, setErrors] = useState<Partial<Record<ServiceFormField, string>>>({})
   const [saveError, setSaveError] = useState<string | null>(null)
+  const currentMode: ServiceBookingMode =
+    values.bookingMode ??
+    (!values.active ? 'DISABLED' : values.requestOnly ? 'REQUEST_NO_DATE' : 'ONLINE')
+  const currentModeOption = bookingModeOptionOf(currentMode)
 
   const update = (
-    field: Exclude<keyof ServiceFormInput, 'active' | 'allowedEmployeeIds' | 'requestOnly'>,
+    field: Exclude<
+      keyof ServiceFormInput,
+      'active' | 'allowedEmployeeIds' | 'bookingMode' | 'requestOnly'
+    >,
     value: string,
   ) => {
     setValues((current) => ({ ...current, [field]: value }))
@@ -255,34 +298,32 @@ const ServiceEditorForm: React.FunctionComponent<ServiceEditorFormProps> = ({
           <FormHelperText>{t('admin.fieldAllowedEmployeesHint')}</FormHelperText>
         </FormControl>
       ) : null}
-      <Box>
-        <FormControlLabel
-          control={
-            <Switch
-              checked={Boolean(values.requestOnly)}
-              onChange={(event) =>
-                setValues((current) => ({ ...current, requestOnly: event.target.checked }))
-              }
-            />
-          }
-          label={t('admin.fieldRequestOnly')}
-        />
-        <FormHelperText sx={{ mt: 0 }}>{t('admin.fieldRequestOnlyHint')}</FormHelperText>
-      </Box>
-      <Box>
-        <FormControlLabel
-          control={
-            <Switch
-              checked={values.active}
-              onChange={(event) =>
-                setValues((current) => ({ ...current, active: event.target.checked }))
-              }
-            />
-          }
-          label={t('admin.fieldActive')}
-        />
-        <FormHelperText sx={{ mt: 0 }}>{t('admin.fieldActiveHint')}</FormHelperText>
-      </Box>
+      <FormControl fullWidth size="small">
+        <InputLabel id="service-booking-mode-label" shrink>
+          {t('admin.fieldBookingMode')}
+        </InputLabel>
+        <Select<ServiceBookingMode>
+          labelId="service-booking-mode-label"
+          value={currentMode}
+          onChange={(event: SelectChangeEvent<ServiceBookingMode>) => {
+            const nextMode = event.target.value as ServiceBookingMode
+            setValues((current) => ({
+              ...current,
+              bookingMode: nextMode,
+              active: nextMode !== 'DISABLED',
+              requestOnly: nextMode === 'REQUEST_NO_DATE',
+            }))
+          }}
+          input={<OutlinedInput notched label={t('admin.fieldBookingMode')} />}
+        >
+          {BOOKING_MODE_OPTIONS.map((option) => (
+            <MenuItem key={option.value} value={option.value}>
+              {t(option.labelKey)}
+            </MenuItem>
+          ))}
+        </Select>
+        <FormHelperText>{t(currentModeOption.hintKey)}</FormHelperText>
+      </FormControl>
       {saveError ? (
         <Alert severity="error">{t('admin.saveFailed', { message: saveError })}</Alert>
       ) : null}
@@ -404,9 +445,25 @@ export const AdminServicesPage: React.FunctionComponent<AdminServicesPageProps> 
           {sorted.map((service, index) => {
             const editing = editor?.kind === 'edit' && editor.serviceId === service.id
             const busy = saving || moving || editing
+            const bookingMode = resolveServiceBookingMode(service)
+            const bookingModeOption = bookingModeOptionOf(bookingMode)
+            const eligibleEmployees =
+              employees && employees.length > 0
+                ? eligibleEmployeesForService(service, employees)
+                : null
+            const employeesLabel =
+              eligibleEmployees === null
+                ? null
+                : eligibleEmployees.length === 0
+                  ? t('admin.noEmployeesAssigned')
+                  : employees &&
+                      employees.length > 1 &&
+                      eligibleEmployees.length === employees.length
+                    ? t('admin.allEmployees')
+                    : eligibleEmployees.map((emp) => emp.displayName).join(', ')
             return (
               <li key={service.id}>
-                <ServiceRow className={service.active ? undefined : 'is-inactive'}>
+                <ServiceRow className={bookingMode === 'DISABLED' ? 'is-inactive' : undefined}>
                   <div className="service-reorder">
                     <IconButton
                       size="small"
@@ -431,15 +488,24 @@ export const AdminServicesPage: React.FunctionComponent<AdminServicesPageProps> 
                   </div>
                   <div className="service-text">
                     <span className="service-name">{bilingualServiceName(service)}</span>
-                    {service.requestOnly ? (
-                      <span className="service-inactive">{t('admin.requestOnlyTag')}</span>
-                    ) : null}
-                    {service.active ? null : (
-                      <span className="service-inactive">{t('admin.inactiveTag')}</span>
-                    )}
+                    <span className={bookingModeOption.className}>
+                      {t(bookingModeOption.labelKey)}
+                    </span>
                     {(locale === 'it' ? service.descriptionIt : service.descriptionDe) ? (
                       <div className="service-description">
                         {locale === 'it' ? service.descriptionIt : service.descriptionDe}
+                      </div>
+                    ) : null}
+                    {employeesLabel !== null ? (
+                      <div
+                        className={
+                          eligibleEmployees && eligibleEmployees.length === 0
+                            ? 'service-employees is-empty'
+                            : 'service-employees'
+                        }
+                      >
+                        <GroupOutlinedIcon className="service-employees-icon" aria-hidden="true" />
+                        <span>{employeesLabel}</span>
                       </div>
                     ) : null}
                   </div>

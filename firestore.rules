@@ -59,7 +59,7 @@ service cloud.firestore {
           'nameDe', 'nameIt', 'descriptionDe', 'descriptionIt',
           'categoryDe', 'categoryIt',
           'durationMinutes', 'durationMaxMinutes', 'priceCents', 'priceMaxCents',
-          'allowedEmployeeIds', 'requestOnly',
+          'allowedEmployeeIds', 'bookingMode', 'requestOnly',
           'active', 'sortOrder', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasAll([
@@ -77,6 +77,11 @@ service cloud.firestore {
         && isIntInRange(data.priceCents, 0, 999999)
         && (!('priceMaxCents' in data) || isIntInRange(data.priceMaxCents, 0, 999999))
         && (!('allowedEmployeeIds' in data) || (data.allowedEmployeeIds is list && data.allowedEmployeeIds.size() <= 50))
+        && (!('bookingMode' in data) || (
+          data.bookingMode in ['ONLINE', 'REQUEST_WITH_DATE', 'REQUEST_NO_DATE', 'DISABLED']
+          && ((data.bookingMode == 'DISABLED') == (data.active == false))
+          && (data.bookingMode == 'REQUEST_NO_DATE' || !('requestOnly' in data) || data.requestOnly == false)
+        ))
         && (!('requestOnly' in data) || data.requestOnly is bool)
         && data.active is bool
         && isIntInRange(data.sortOrder, 0, 9999)

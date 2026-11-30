@@ -152,6 +152,13 @@ type ResolvedBookingServices =
       durationMinutes: number
       priceCents: number
       requestOnly: boolean
+      /**
+       * Per-service confirmation override when services specify `bookingMode`:
+       * - `'MANUAL'` if any service is `REQUEST_WITH_DATE` or `REQUEST_NO_DATE`
+       * - `'AUTOMATIC'` if all services explicitly specify `ONLINE`
+       * - `null` if any service is legacy (no `bookingMode`), falling back to salon settings.
+       */
+      serviceConfirmationOverride: 'AUTOMATIC' | 'MANUAL' | null
       serviceAllowedEmployees: ReadonlyArray<readonly string[]>
     }
   | { ok: false; code: 'NOT_FOUND' | 'SERVICE_INACTIVE'; message: string }
@@ -184,6 +191,8 @@ async function loadActiveServicesForBooking(
   let durationMinutes = 0
   let priceCents = 0
   let requestOnly = false
+  let requiresManualConfirmation = false
+  let allExplicitOnline = true
   const labels: string[] = []
   const serviceAllowedEmployees: string[][] = []
 
@@ -192,11 +201,20 @@ async function loadActiveServicesForBooking(
       return { ok: false, code: 'NOT_FOUND', message: 'Service not found.' }
     }
     const data = snap.data()!
-    if (!data.active) {
+    const bookingMode = typeof data.bookingMode === 'string' ? data.bookingMode : null
+    if (!data.active || bookingMode === 'DISABLED') {
       return { ok: false, code: 'SERVICE_INACTIVE', message: 'Service is not active.' }
     }
-    if (data.requestOnly === true) {
+    const effectiveMode = bookingMode ?? (data.requestOnly === true ? 'REQUEST_NO_DATE' : null)
+    if (effectiveMode === 'REQUEST_NO_DATE') {
       requestOnly = true
+      requiresManualConfirmation = true
+      allExplicitOnline = false
+    } else if (effectiveMode === 'REQUEST_WITH_DATE') {
+      requiresManualConfirmation = true
+      allExplicitOnline = false
+    } else if (effectiveMode !== 'ONLINE') {
+      allExplicitOnline = false
     }
     const minDuration = Number(data.durationMinutes)
     const maxDuration = Number(data.durationMaxMinutes ?? minDuration)
@@ -210,6 +228,12 @@ async function loadActiveServicesForBooking(
     )
   }
 
+  const serviceConfirmationOverride = requiresManualConfirmation
+    ? 'MANUAL'
+    : allExplicitOnline
+      ? 'AUTOMATIC'
+      : null
+
   return {
     ok: true,
     serviceIds: uniqueIds,
@@ -217,6 +241,7 @@ async function loadActiveServicesForBooking(
     durationMinutes,
     priceCents,
     requestOnly,
+    serviceConfirmationOverride,
     serviceAllowedEmployees,
   }
 }
@@ -251,6 +276,7 @@ export async function createReservationTransactional(
     serviceName,
     serviceIds,
     requestOnly,
+    serviceConfirmationOverride,
     serviceAllowedEmployees,
   } = resolvedServices
   const durationMinutes =
@@ -377,10 +403,9 @@ export async function createReservationTransactional(
 
   const slotLocksCol = db.collection('salons').doc(context.salonId).collection('slotLocks')
 
+  const effectiveConfirmationMode = serviceConfirmationOverride ?? context.settings.confirmationMode
   const status =
-    input.source === 'MANUAL' || context.settings.confirmationMode === 'AUTOMATIC'
-      ? 'CONFIRMED'
-      : 'PENDING'
+    input.source === 'MANUAL' || effectiveConfirmationMode === 'AUTOMATIC' ? 'CONFIRMED' : 'PENDING'
 
   let resolvedEmployee: ActiveEmployee | null = null
 

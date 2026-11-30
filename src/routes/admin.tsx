@@ -975,7 +975,11 @@ export const adminServicesRoute = createRoute({
         services={services.data}
         employees={
           employeeManagementEnabled
-            ? employees.data?.map((emp) => ({ id: emp.id, displayName: emp.displayName }))
+            ? employees.data?.map((emp) => ({
+                id: emp.id,
+                displayName: emp.displayName,
+                serviceIds: emp.serviceIds,
+              }))
             : undefined
         }
         isLoading={services.isLoading}

@@ -32,12 +32,14 @@ import {
   type BookingContactIssue,
 } from '../data/phone'
 import { arePricesVisible } from '../data/salonConfig'
+import type { ServiceBookingMode } from '../data/schemas'
 import {
   formatServiceDurationRange,
   formatServicePriceRange,
-  isRequestOnlySelection,
   localizedServiceDescription,
   localizedServiceName,
+  resolveServiceBookingMode,
+  selectionBookingMode,
 } from '../data/serviceForm'
 import type { BookableEmployeePublic } from '../data/employeeAdminApi'
 import type { ServiceWithId } from '../data/services'
@@ -49,6 +51,37 @@ const bookingFailureMessages: Record<BookingFailure, MessageKey> = {
   slotTaken: 'book.error.slotTaken',
   serviceUnavailable: 'book.error.serviceUnavailable',
   failed: 'book.error.submitFailed',
+}
+
+type ServiceBookingModeChipProps = {
+  mode: ServiceBookingMode
+}
+
+const ServiceBookingModeChip: React.FunctionComponent<ServiceBookingModeChipProps> = ({ mode }) => {
+  const { t } = useLocale()
+  if (mode === 'REQUEST_NO_DATE') {
+    return (
+      <Chip
+        size="small"
+        variant="outlined"
+        color="primary"
+        label={t('book.requestOnlyTag')}
+        sx={{ mt: 0.5, height: 22, fontSize: '0.72rem' }}
+      />
+    )
+  }
+  if (mode === 'REQUEST_WITH_DATE') {
+    return (
+      <Chip
+        size="small"
+        variant="outlined"
+        color="info"
+        label={t('book.requestWithDateTag')}
+        sx={{ mt: 0.5, height: 22, fontSize: '0.72rem' }}
+      />
+    )
+  }
+  return null
 }
 
 const contactIssueMessages: Record<BookingContactIssue, MessageKey> = {
@@ -178,7 +211,12 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
     () => (services ?? []).filter((item) => selectedServiceIds.includes(item.id)),
     [services, selectedServiceIds],
   )
-  const isRequestOnly = useMemo(() => isRequestOnlySelection(selectedServices), [selectedServices])
+  const effectiveBookingMode = useMemo(
+    () => selectionBookingMode(selectedServices),
+    [selectedServices],
+  )
+  const isRequestOnly = effectiveBookingMode === 'REQUEST_NO_DATE'
+  const isRequestWithDate = effectiveBookingMode === 'REQUEST_WITH_DATE'
   const totalDurationMinutes = useMemo(
     () => selectedServices.reduce((sum, item) => sum + item.durationMinutes, 0),
     [selectedServices],
@@ -313,15 +351,7 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
                       <Typography sx={{ fontWeight: 600, fontSize: '0.95rem', lineHeight: 1.3 }}>
                         {localizedServiceName(service, locale)}
                       </Typography>
-                      {service.requestOnly ? (
-                        <Chip
-                          size="small"
-                          variant="outlined"
-                          color="primary"
-                          label={t('book.requestOnlyTag')}
-                          sx={{ mt: 0.5, height: 22, fontSize: '0.72rem' }}
-                        />
-                      ) : null}
+                      <ServiceBookingModeChip mode={resolveServiceBookingMode(service)} />
                       {description ? (
                         <Typography
                           variant="body2"
@@ -396,6 +426,10 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
                   <Typography variant="body2" color="primary.main" sx={{ mt: 0.5 }}>
                     {t('book.requestOnlyCartHint')}
                   </Typography>
+                ) : isRequestWithDate ? (
+                  <Typography variant="body2" color="info.main" sx={{ mt: 0.5 }}>
+                    {t('book.requestWithDateCartHint')}
+                  </Typography>
                 ) : null}
               </Box>
               <Button
@@ -463,6 +497,9 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
             <Alert severity="info">{t('book.requestOnlyNotice')}</Alert>
           ) : (
             <>
+              {isRequestWithDate ? (
+                <Alert severity="info">{t('book.requestWithDateNotice')}</Alert>
+              ) : null}
               <Paper sx={{ p: { xs: 2, sm: 3 } }} component="section" aria-labelledby="step-date">
                 <Typography id="step-date" variant="h2" sx={{ fontSize: '1.15rem', mb: 1.5 }}>
                   {t('book.step.date')}
@@ -674,7 +711,9 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
                       ? t('book.submitting')
                       : isRequestOnly
                         ? t('book.submitRequest')
-                        : t('book.submit')}
+                        : isRequestWithDate
+                          ? t('book.submitRequestWithDate')
+                          : t('book.submit')}
                   </Button>
                   {!isRequestOnly ? (
                     <Button disabled={isSubmitting} onClick={onClearTime}>
