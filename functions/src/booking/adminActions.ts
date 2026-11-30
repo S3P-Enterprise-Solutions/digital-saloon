@@ -191,6 +191,12 @@ export const adminCancelReservation = onCall({ region: functionsRegion }, async 
   return { reservation: viewOf(after) }
 })
 
+/**
+ * Permanently deletes a reservation document of any status (intentionally without
+ * sending a customer cancellation email, unlike `adminCancelReservation`).
+ * Also removes its `slotLock`, decrements the linked customer's `visitCount`,
+ * and removes any synced Google Calendar event.
+ */
 export const adminDeleteReservation = onCall({ region: functionsRegion }, async (request) => {
   await assertStaff(request)
   if (!isObject(request.data)) throw new HttpsError('invalid-argument', 'Invalid payload.')
@@ -212,16 +218,30 @@ export const adminDeleteReservation = onCall({ region: functionsRegion }, async 
           .collection('slotLocks')
           .doc(lockIdForStart(startAt, empId))
       : null
+  const customerId =
+    typeof beforeData.customerId === 'string' && beforeData.customerId.trim().length > 0
+      ? beforeData.customerId.trim()
+      : null
+  const customerRef = customerId
+    ? db.collection('salons').doc(salonId).collection('customers').doc(customerId)
+    : null
 
   await db.runTransaction(async (tx) => {
     const fresh = await tx.get(ref)
     const lockSnap = lockRef ? await tx.get(lockRef) : null
+    const customerSnap = customerRef ? await tx.get(customerRef) : null
     if (!fresh.exists) {
       throw new HttpsError('not-found', 'Reservation not found.')
     }
     tx.delete(ref)
     if (lockRef && lockSnap?.exists && lockSnap.data()?.reservationId === reservationId) {
       tx.delete(lockRef)
+    }
+    if (customerRef && customerSnap?.exists) {
+      const currentVisits = Number(customerSnap.data()?.visitCount ?? 0)
+      if (Number.isFinite(currentVisits) && currentVisits > 0) {
+        tx.update(customerRef, { visitCount: Math.max(0, currentVisits - 1) })
+      }
     }
   })
 

@@ -12,10 +12,12 @@ describe('appMode', () => {
     expect(parseAppMode(undefined)).toBeNull()
   })
 
-  it('detects admin hostnames for both dot subdomains and hyphenated web.app sites', () => {
+  it('detects admin hostnames for dot subdomains and Firebase admin-* sites only', () => {
     expect(isAdminHostname('admin.salon-1500.at')).toBe(true)
     expect(isAdminHostname('admin-salon-1500.web.app')).toBe(true)
     expect(isAdminHostname('ADMIN-KIMM-HAIR.web.app')).toBe(true)
+    expect(isAdminHostname('admin-salon-1500.firebaseapp.com')).toBe(true)
+    expect(isAdminHostname('admin-blog.example.com')).toBe(false)
     expect(isAdminHostname('salon-1500.web.app')).toBe(false)
     expect(isAdminHostname('127.0.0.1')).toBe(false)
     expect(isAdminHostname('localhost')).toBe(false)

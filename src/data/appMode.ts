@@ -10,12 +10,19 @@ export function parseAppMode(raw: unknown): AppMode | null {
 }
 
 /**
- * Infers `'admin'` when served from an admin subdomain/host such as
- * `admin.example.com` or `admin-salon-1500.web.app`.
+ * Infers `'admin'` when served from an admin subdomain (`admin.example.com`) or a
+ * Firebase Hosting admin site (`admin-<project>.web.app` / `admin-<project>.firebaseapp.com`).
  */
 export function isAdminHostname(hostname: string): boolean {
   const normalized = hostname.trim().toLowerCase()
-  return normalized.startsWith('admin.') || normalized.startsWith('admin-')
+  if (normalized.startsWith('admin.')) return true
+  if (
+    normalized.startsWith('admin-') &&
+    (normalized.endsWith('.web.app') || normalized.endsWith('.firebaseapp.com'))
+  ) {
+    return true
+  }
+  return false
 }
 
 export function resolveAppMode(envValue: unknown, hostname: string | null): AppMode {
