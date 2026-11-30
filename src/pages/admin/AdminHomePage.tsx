@@ -58,6 +58,10 @@ export type AdminHomePageProps = {
   privacyToggleBusy?: boolean
   privacyToggleError?: string | null
   onToggleBlockedSlotPrivacy?: (slotId: string, isPrivate: boolean) => void
+  onDeleteBlockedSlot?: (slotId: string) => Promise<void>
+  deleteBlockedSlotBusy?: boolean
+  deleteBlockedSlotError?: string | null
+  onClearDeleteBlockedSlotError?: () => void
 }
 
 export const AdminHomePage: React.FunctionComponent<AdminHomePageProps> = ({
@@ -84,6 +88,10 @@ export const AdminHomePage: React.FunctionComponent<AdminHomePageProps> = ({
   privacyToggleBusy = false,
   privacyToggleError = null,
   onToggleBlockedSlotPrivacy,
+  onDeleteBlockedSlot,
+  deleteBlockedSlotBusy = false,
+  deleteBlockedSlotError = null,
+  onClearDeleteBlockedSlotError,
 }) => {
   const { t } = useLocale()
   const [menu, setMenu] = useState<{
@@ -221,10 +229,14 @@ export const AdminHomePage: React.FunctionComponent<AdminHomePageProps> = ({
           slot={selectedBlockedSlot}
           busy={privacyToggleBusy}
           error={privacyToggleError}
+          deleteBusy={deleteBlockedSlotBusy}
+          deleteError={deleteBlockedSlotError}
           onClose={() => {
             setSelectedBlockedSlotId(null)
           }}
           onTogglePrivacy={onToggleBlockedSlotPrivacy}
+          onDelete={onDeleteBlockedSlot}
+          onClearDeleteError={onClearDeleteBlockedSlotError}
         />
         <Menu
           anchorEl={menu?.anchorEl ?? null}

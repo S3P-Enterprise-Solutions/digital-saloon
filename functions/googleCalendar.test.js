@@ -5,6 +5,7 @@ import { describe, it } from 'node:test'
 import {
   clearServiceAccountTokenCache,
   createServiceAccountJwt,
+  deleteEvent,
   getCalendar,
   getServiceAccountAccessToken,
   getServiceAccountEmail,
@@ -228,6 +229,87 @@ describe('googleCalendar mapping', () => {
     assert.equal(stylistView.canTogglePrivacy, false)
   })
 
+  it('sets canDelete based on source, googleEventId, privacy, and viewer role', () => {
+    const privateEmpSlot = {
+      id: 'gcal_emp-1_priv',
+      source: 'GOOGLE_CALENDAR',
+      employeeId: 'emp-1',
+      googleEventId: 'evt-priv-1',
+      title: 'Zahnarzt',
+      visibility: 'private',
+      isPrivate: true,
+      privateOverride: null,
+      startAt: '2026-11-20T09:00:00.000Z',
+      endAt: '2026-11-20T10:00:00.000Z',
+      createdAt: '2026-11-19T00:00:00.000Z',
+    }
+    assert.equal(
+      redactBlockedSlotForViewer(privateEmpSlot, { uid: 'emp-1', isAdmin: false }).canDelete,
+      true,
+    )
+    assert.equal(
+      redactBlockedSlotForViewer(privateEmpSlot, { uid: 'admin-1', isAdmin: true }).canDelete,
+      false,
+    )
+    assert.equal(
+      redactBlockedSlotForViewer(privateEmpSlot, { uid: 'emp-2', isAdmin: false }).canDelete,
+      false,
+    )
+
+    const publicEmpSlot = {
+      ...privateEmpSlot,
+      id: 'gcal_emp-1_pub',
+      googleEventId: 'evt-pub-1',
+      visibility: 'default',
+      isPrivate: false,
+    }
+    assert.equal(
+      redactBlockedSlotForViewer(publicEmpSlot, { uid: 'emp-1', isAdmin: false }).canDelete,
+      true,
+    )
+    assert.equal(
+      redactBlockedSlotForViewer(publicEmpSlot, { uid: 'admin-1', isAdmin: true }).canDelete,
+      true,
+    )
+    assert.equal(
+      redactBlockedSlotForViewer(publicEmpSlot, { uid: 'emp-2', isAdmin: false }).canDelete,
+      false,
+    )
+
+    const salonSlot = {
+      ...publicEmpSlot,
+      id: 'gcal_salon_1',
+      employeeId: null,
+      googleEventId: 'evt-salon-1',
+    }
+    assert.equal(
+      redactBlockedSlotForViewer(salonSlot, { uid: 'admin-1', isAdmin: true }).canDelete,
+      true,
+    )
+    assert.equal(
+      redactBlockedSlotForViewer(salonSlot, { uid: 'emp-1', isAdmin: false }).canDelete,
+      false,
+    )
+
+    const manualSlot = {
+      ...salonSlot,
+      source: 'MANUAL',
+    }
+    assert.equal(
+      redactBlockedSlotForViewer(manualSlot, { uid: 'admin-1', isAdmin: true }).canDelete,
+      false,
+    )
+
+    const missingEventIdSlot = {
+      ...salonSlot,
+      googleEventId: undefined,
+    }
+    assert.equal(
+      redactBlockedSlotForViewer(missingEventIdSlot, { uid: 'admin-1', isAdmin: true }).canDelete,
+      false,
+    )
+  })
+
   it('detects unchanged synced fields to avoid unnecessary Firestore writes', () => {
     const base = {
       title: 'Maria Rossi — Balayage',
@@ -413,6 +495,42 @@ describe('googleCalendar service account auth & calendar sharing', () => {
     assert.equal(isWritableAccessRole('freeBusyReader'), false)
     assert.equal(isWritableAccessRole(null), false)
     assert.equal(isWritableAccessRole(undefined), false)
+  })
+
+  it('deletes Google Calendar events and treats 404/410 as idempotent while throwing on 403', async () => {
+    const calls = []
+    const okFetch = async (url, init) => {
+      calls.push({ url: String(url), method: init?.method })
+      return new Response(null, { status: 204 })
+    }
+    await deleteEvent('tok', 'salon@gmail.com', 'evt_1/a', okFetch)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].method, 'DELETE')
+    assert.match(calls[0].url, /\/calendars\/salon%40gmail\.com\/events\/evt_1%2Fa$/)
+
+    await deleteEvent(
+      'tok',
+      'salon@gmail.com',
+      'evt-gone',
+      async () => new Response(null, { status: 404 }),
+    )
+    await deleteEvent(
+      'tok',
+      'salon@gmail.com',
+      'evt-gone-2',
+      async () => new Response(null, { status: 410 }),
+    )
+
+    await assert.rejects(
+      () =>
+        deleteEvent(
+          'tok',
+          'salon@gmail.com',
+          'evt-ro',
+          async () => new Response('forbidden', { status: 403 }),
+        ),
+      (err) => err instanceof GoogleApiError && err.status === 403,
+    )
   })
 
   it('invalidates cached service account token after a 401 response', async () => {

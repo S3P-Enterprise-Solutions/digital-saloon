@@ -49,6 +49,7 @@ import { useDeleteUserAccount } from '../hooks/useDeleteUserAccount'
 import { useUpdateEmployeeProfile } from '../hooks/useUpdateEmployeeProfile'
 import { useUserAccounts } from '../hooks/useUserAccounts'
 import { useGoogleCalendarActions, useGoogleCalendarStatus } from '../hooks/useGoogleCalendar'
+import { useDeleteGoogleCalendarEvent } from '../hooks/useDeleteGoogleCalendarEvent'
 import { useSetBlockedSlotPrivacy } from '../hooks/useSetBlockedSlotPrivacy'
 import { useClosures } from '../hooks/useClosures'
 import { useDemoModeStatus, useSetDemoMode } from '../hooks/useDemoMode'
@@ -246,6 +247,7 @@ const AdminIndexRoute: React.FunctionComponent = () => {
   const weekBlockedSlots = useBlockedSlots(weekRange.startIso, weekRange.endIso, weekReady)
   const reservationActions = useAdminReservationActions()
   const setSlotPrivacy = useSetBlockedSlotPrivacy()
+  const deleteGoogleEvent = useDeleteGoogleCalendarEvent()
   const plan =
     weekReady &&
     weekReservations.data &&
@@ -359,6 +361,20 @@ const AdminIndexRoute: React.FunctionComponent = () => {
       onToggleBlockedSlotPrivacy={(slotId, isPrivate) => {
         setSlotPrivacy.mutate({ slotId, isPrivate })
       }}
+      onDeleteBlockedSlot={async (slotId) => {
+        await deleteGoogleEvent.mutateAsync(slotId)
+      }}
+      deleteBlockedSlotBusy={deleteGoogleEvent.isPending}
+      deleteBlockedSlotError={
+        deleteGoogleEvent.isError
+          ? deleteGoogleEvent.error instanceof Error && deleteGoogleEvent.error.message
+            ? deleteGoogleEvent.error.message
+            : t('admin.googleCalendarDeleteFailed')
+          : null
+      }
+      onClearDeleteBlockedSlotError={() => {
+        deleteGoogleEvent.reset()
+      }}
     />
   )
 }
@@ -432,6 +448,7 @@ export const adminReservationsRoute = createRoute({
   validateSearch: (search: Record<string, unknown>) => v.parse(adminWeekSearchSchema, search),
   component: function AdminReservationsRoute() {
     const navigate = useNavigate()
+    const { t } = useLocale()
     const search = adminReservationsRoute.useSearch()
     const returnWeek = search.week ? startOfWeekYmd(search.week) : undefined
     const salon = useSalon()
@@ -440,6 +457,7 @@ export const adminReservationsRoute = createRoute({
     const reservations = useAdminReservations(range.startIso, range.endIso, true)
     const blockedSlots = useBlockedSlots(range.startIso, range.endIso, true)
     const setSlotPrivacy = useSetBlockedSlotPrivacy()
+    const deleteGoogleEvent = useDeleteGoogleCalendarEvent()
 
     return (
       <AdminReservationsPage
@@ -453,6 +471,20 @@ export const adminReservationsRoute = createRoute({
         }
         onToggleBlockedSlotPrivacy={(slotId, isPrivate) => {
           setSlotPrivacy.mutate({ slotId, isPrivate })
+        }}
+        onDeleteBlockedSlot={async (slotId) => {
+          await deleteGoogleEvent.mutateAsync(slotId)
+        }}
+        deleteBlockedSlotBusy={deleteGoogleEvent.isPending}
+        deleteBlockedSlotError={
+          deleteGoogleEvent.isError
+            ? deleteGoogleEvent.error instanceof Error && deleteGoogleEvent.error.message
+              ? deleteGoogleEvent.error.message
+              : t('admin.googleCalendarDeleteFailed')
+            : null
+        }
+        onClearDeleteBlockedSlotError={() => {
+          deleteGoogleEvent.reset()
         }}
         onSelectReservation={(reservationId) => {
           void navigate({
@@ -567,6 +599,7 @@ const manualSearchSchema = v.object({
   serviceId: optionalSearchParam(v.pipe(v.string(), v.minLength(1))),
   serviceIds: optionalSearchParam(v.pipe(v.string(), v.minLength(1))),
   employeeId: optionalSearchParam(v.pipe(v.string(), v.minLength(1))),
+  step: optionalSearchParam(v.picklist(['1', '2'] as const)),
   date: ymdSearchParam,
   month: ymdSearchParam,
   time: optionalSearchParam(v.pipe(v.string(), v.regex(/^\d{2}:\d{2}$/))),
@@ -699,7 +732,10 @@ export const adminManualRoute = createRoute({
     }, [editingReservationId, editing.data, navigate, search.week, search.from])
 
     const todayYmd = viennaTodayYmd()
+    const isEdit = editingReservationId !== null
     const selectedServiceIds = parseSelectedServiceIds(search)
+    const step: 1 | 2 = isEdit ? 2 : search.step === '2' && selectedServiceIds.length > 0 ? 2 : 1
+    const shouldQuerySlots = isEdit || step === 2
     const selectedDate = search.date ?? null
     const monthAnchorYmd =
       search.month ?? (selectedDate ? `${selectedDate.slice(0, 8)}01` : `${todayYmd.slice(0, 8)}01`)
@@ -711,10 +747,10 @@ export const adminManualRoute = createRoute({
       selectedDate,
     )
     const monthSlots = useAvailableSlots({
-      serviceIds: selectedServiceIds,
+      serviceIds: shouldQuerySlots ? selectedServiceIds : [],
       employeeId: selectedEmployeeId,
-      fromDateYmd: monthQueryFrom,
-      toDateYmd: monthQueryTo,
+      fromDateYmd: shouldQuerySlots ? monthQueryFrom : null,
+      toDateYmd: shouldQuerySlots ? monthQueryTo : null,
       enforceAdvanceRestrictions: false,
       excludeReservationId: editingReservationId ?? undefined,
       durationMinutesOverride: durationOverride,
@@ -722,10 +758,10 @@ export const adminManualRoute = createRoute({
     // Fallback for deep links where `date` and `month` point to different months so the
     // time list still loads for `selectedDate` without forcing a second query in the normal case.
     const fallbackDaySlots = useAvailableSlots({
-      serviceIds: selectedDateInVisibleMonth ? [] : selectedServiceIds,
+      serviceIds: shouldQuerySlots && !selectedDateInVisibleMonth ? selectedServiceIds : [],
       employeeId: selectedEmployeeId,
-      fromDateYmd: selectedDateInVisibleMonth ? null : selectedDate,
-      toDateYmd: selectedDateInVisibleMonth ? null : selectedDate,
+      fromDateYmd: shouldQuerySlots && !selectedDateInVisibleMonth ? selectedDate : null,
+      toDateYmd: shouldQuerySlots && !selectedDateInVisibleMonth ? selectedDate : null,
       enforceAdvanceRestrictions: false,
       excludeReservationId: editingReservationId ?? undefined,
       durationMinutesOverride: durationOverride,
@@ -740,7 +776,6 @@ export const adminManualRoute = createRoute({
       selectedDate !== null &&
       (selectedDateInVisibleMonth ? monthSlots.isLoading : fallbackDaySlots.isLoading)
 
-    const isEdit = editingReservationId !== null
     const isSchedulingRequest =
       isEdit && editing.data?.status === 'PENDING' && editing.data?.startAt === null
     const editReady =
@@ -783,6 +818,7 @@ export const adminManualRoute = createRoute({
       <AdminManualBookingPage
         key={editingReservationId ?? prefillCustomerId ?? 'create'}
         mode={isEdit ? 'edit' : 'create'}
+        step={step}
         isSchedulingRequest={isSchedulingRequest}
         customerNotes={editing.data?.notes ?? null}
         services={services.data?.filter((service) => service.active)}
@@ -808,8 +844,9 @@ export const adminManualRoute = createRoute({
               serviceIds: serializeServiceIds(selectedServiceIds),
               serviceId: undefined,
               employeeId: employeeId ?? undefined,
-              date: selectedDate ?? undefined,
-              month: search.month,
+              step: isEdit ? undefined : step === 2 ? '2' : '1',
+              date: isEdit ? (selectedDate ?? undefined) : undefined,
+              month: isEdit ? search.month : undefined,
               time: undefined,
             },
             replace: true,
@@ -859,6 +896,41 @@ export const adminManualRoute = createRoute({
             search: returnWeek ? { week: returnWeek } : {},
           })
         }}
+        onContinueToDate={() => {
+          if (selectedServiceIds.length === 0) return
+          void navigate({
+            to: '/admin/manual',
+            search: {
+              ...manualSearchBase,
+              serviceIds: serializeServiceIds(selectedServiceIds),
+              serviceId: undefined,
+              employeeId: selectedEmployeeId ?? undefined,
+              step: '2',
+              date: undefined,
+              month: undefined,
+              time: undefined,
+            },
+            replace: true,
+            resetScroll: true,
+          })
+        }}
+        onBackToServices={() => {
+          void navigate({
+            to: '/admin/manual',
+            search: {
+              ...manualSearchBase,
+              serviceIds: serializeServiceIds(selectedServiceIds),
+              serviceId: undefined,
+              employeeId: selectedEmployeeId ?? undefined,
+              step: '1',
+              date: undefined,
+              month: undefined,
+              time: undefined,
+            },
+            replace: true,
+            resetScroll: true,
+          })
+        }}
         onToggleService={(serviceId) => {
           const exists = selectedServiceIds.includes(serviceId)
           const nextIds = exists
@@ -871,8 +943,9 @@ export const adminManualRoute = createRoute({
               serviceIds: serializeServiceIds(nextIds),
               serviceId: undefined,
               employeeId: selectedEmployeeId ?? undefined,
-              date: selectedDate ?? undefined,
-              month: search.month,
+              step: isEdit ? undefined : nextIds.length > 0 ? (step === 2 ? '2' : '1') : '1',
+              date: isEdit ? (selectedDate ?? undefined) : undefined,
+              month: isEdit ? search.month : undefined,
               time: undefined,
             },
             replace: true,
@@ -887,8 +960,9 @@ export const adminManualRoute = createRoute({
               serviceIds: serializeServiceIds(nextIds),
               serviceId: undefined,
               employeeId: selectedEmployeeId ?? undefined,
-              date: selectedDate ?? undefined,
-              month: search.month,
+              step: isEdit ? undefined : nextIds.length > 0 ? (step === 2 ? '2' : '1') : '1',
+              date: isEdit ? (selectedDate ?? undefined) : undefined,
+              month: isEdit ? search.month : undefined,
               time: undefined,
             },
             replace: true,
@@ -903,6 +977,7 @@ export const adminManualRoute = createRoute({
               serviceIds: serializeServiceIds(selectedServiceIds),
               serviceId: undefined,
               employeeId: selectedEmployeeId ?? undefined,
+              step: isEdit ? undefined : '2',
               date: undefined,
               month: `${anchorYmd.slice(0, 8)}01`,
               time: undefined,
@@ -919,6 +994,7 @@ export const adminManualRoute = createRoute({
               serviceIds: serializeServiceIds(selectedServiceIds),
               serviceId: undefined,
               employeeId: selectedEmployeeId ?? undefined,
+              step: isEdit ? undefined : '2',
               date: dateYmd,
               month: `${dateYmd.slice(0, 8)}01`,
               time: undefined,

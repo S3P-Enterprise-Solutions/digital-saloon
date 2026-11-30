@@ -19,6 +19,11 @@ const setBlockedSlotPrivacyResponseSchema = v.object({
   slot: blockedSlotWithIdSchema,
 })
 
+const deleteGoogleCalendarEventResponseSchema = v.object({
+  deleted: v.literal(true),
+  slotId: v.pipe(v.string(), v.minLength(1)),
+})
+
 /**
  * Fetches blocked slots / synced Google Calendar appointments overlapping `[rangeStartIso, rangeEndIso)`
  * via Cloud Function so private employee events are redacted server-side.
@@ -45,4 +50,15 @@ export async function setBlockedSlotPrivacy(input: {
   )
   const result = await call(input)
   return v.parse(setBlockedSlotPrivacyResponseSchema, result.data).slot
+}
+
+export async function deleteGoogleCalendarEvent(
+  slotId: string,
+): Promise<{ deleted: true; slotId: string }> {
+  const call = httpsCallable<{ slotId: string; confirmed: true }, unknown>(
+    firebaseFunctions,
+    'deleteGoogleCalendarEvent',
+  )
+  const result = await call({ slotId, confirmed: true })
+  return v.parse(deleteGoogleCalendarEventResponseSchema, result.data)
 }

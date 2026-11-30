@@ -7,9 +7,11 @@ import { functionsRegion, getSalonId } from '../config'
 import { extractCustomerNameFromCalendarTitle } from '../customers/matching'
 import { isObject } from '../schemas'
 import {
+  deleteEvent,
   getServiceAccountAccessToken,
   getServiceAccountEmail,
   GoogleApiError,
+  isWritableAccessRole,
   stopChannel,
   subscribeToCalendar,
 } from './client'
@@ -323,6 +325,74 @@ export const setBlockedSlotPrivacy = onCall({ region: functionsRegion }, async (
     updatedAt,
   }
   return { slot: redactBlockedSlotForViewer(updated, viewer) }
+})
+
+export const deleteGoogleCalendarEvent = onCall({ region: functionsRegion }, async (request) => {
+  const viewer = await assertStaff(request)
+  if (!isObject(request.data)) {
+    throw new HttpsError('invalid-argument', 'Invalid payload.')
+  }
+  if (request.data.confirmed !== true) {
+    throw new HttpsError('invalid-argument', 'Deletion must be confirmed.')
+  }
+  const slotId = typeof request.data.slotId === 'string' ? request.data.slotId.trim() : ''
+  if (!slotId) {
+    throw new HttpsError('invalid-argument', 'slotId is required.')
+  }
+
+  const db = getFirestore()
+  const salonId = getSalonId()
+  const ref = db.collection('salons').doc(salonId).collection('blockedSlots').doc(slotId)
+  const snap = await ref.get()
+  if (!snap.exists) {
+    throw new HttpsError('not-found', 'Calendar event not found.')
+  }
+
+  const data = snap.data() as Omit<StoredBlockedSlot, 'id'>
+  const googleEventId = typeof data.googleEventId === 'string' ? data.googleEventId.trim() : ''
+  if (data.source !== 'GOOGLE_CALENDAR' || !googleEventId) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Only synced Google Calendar events can be deleted here.',
+    )
+  }
+
+  const empId = normalizeEmployeeId(typeof data.employeeId === 'string' ? data.employeeId : null)
+  const isPrivate =
+    resolveEffectivePrivacy(data.visibility, data.privateOverride) || Boolean(data.isPrivate)
+  const isOwner = empId !== null ? viewer.uid === empId : viewer.isAdmin
+  if (!(isOwner || (!isPrivate && viewer.isAdmin))) {
+    throw new HttpsError(
+      'permission-denied',
+      'You do not have permission to delete this calendar event.',
+    )
+  }
+
+  const auth = await getValidAccessToken(db, salonId, empId)
+  if (!auth || !auth.integration.calendarId) {
+    throw new HttpsError('failed-precondition', 'Google Calendar is not connected.')
+  }
+  if (!isWritableAccessRole(auth.integration.accessRole)) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Google Calendar is connected read-only. Grant write access to delete events.',
+    )
+  }
+
+  try {
+    await deleteEvent(auth.accessToken, auth.integration.calendarId, googleEventId)
+  } catch (err) {
+    if (err instanceof GoogleApiError && err.status === 403) {
+      throw new HttpsError(
+        'permission-denied',
+        'Google Calendar denied deleting this event. Check calendar write permissions.',
+      )
+    }
+    throw err
+  }
+
+  await ref.delete()
+  return { deleted: true as const, slotId }
 })
 
 export const disconnectGoogleCalendar = onCall({ region: functionsRegion }, async (request) => {

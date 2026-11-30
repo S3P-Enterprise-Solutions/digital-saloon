@@ -124,6 +124,7 @@ export type RedactedBlockedSlot = Omit<StoredBlockedSlot, 'title' | 'reason' | '
   isPrivate: boolean
   redacted: boolean
   canTogglePrivacy: boolean
+  canDelete: boolean
 }
 
 /**
@@ -141,7 +142,13 @@ export function redactBlockedSlotForViewer(
   const isPrivate =
     resolveEffectivePrivacy(slot.visibility, slot.privateOverride) || Boolean(slot.isPrivate)
   const isOwner = employeeId !== null ? viewer.uid === employeeId : viewer.isAdmin
+  const hasGoogleEventId =
+    typeof slot.googleEventId === 'string' && slot.googleEventId.trim().length > 0
   const canTogglePrivacy = slot.source === 'GOOGLE_CALENDAR' && isOwner
+  const canDelete =
+    slot.source === 'GOOGLE_CALENDAR' &&
+    hasGoogleEventId &&
+    (isOwner || (!isPrivate && viewer.isAdmin))
   const shouldRedact = isPrivate && !isOwner
 
   if (shouldRedact) {
@@ -154,6 +161,7 @@ export function redactBlockedSlotForViewer(
       isPrivate: true,
       redacted: true,
       canTogglePrivacy: false,
+      canDelete: false,
     }
   }
 
@@ -166,6 +174,7 @@ export function redactBlockedSlotForViewer(
     isPrivate,
     redacted: false,
     canTogglePrivacy,
+    canDelete,
   }
 }
 
