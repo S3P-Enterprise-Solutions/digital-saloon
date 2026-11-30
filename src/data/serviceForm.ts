@@ -1,6 +1,6 @@
 import type { Locale } from '../i18n'
 import type { FieldIssue, ValidationResult } from './settingsForm'
-import type { Service } from './schemas'
+import type { Service, ServiceBookingMode } from './schemas'
 
 export const serviceLimits = {
   nameMaxLength: 120,
@@ -22,6 +22,7 @@ export type ServiceDraft = Pick<
   | 'priceCents'
   | 'priceMaxCents'
   | 'allowedEmployeeIds'
+  | 'bookingMode'
   | 'requestOnly'
   | 'active'
   | 'sortOrder'
@@ -52,7 +53,9 @@ export type ServiceFormInput = {
   priceMax: string
   /** Optional list of employee UIDs restricted to this service. Empty = any employee. */
   allowedEmployeeIds?: string[]
-  /** When true, customers can only request an unscheduled appointment (no date picker). */
+  /** 4-level booking mode dropdown value. Takes precedence over legacy `active`/`requestOnly`. */
+  bookingMode?: ServiceBookingMode
+  /** Legacy flag; used as fallback when `bookingMode` is omitted. */
   requestOnly?: boolean
   active: boolean
 }
@@ -67,8 +70,32 @@ export const emptyServiceFormInput: ServiceFormInput = {
   price: '',
   priceMax: '',
   allowedEmployeeIds: [],
+  bookingMode: 'ONLINE',
   requestOnly: false,
   active: true,
+}
+
+const VALID_BOOKING_MODES: ReadonlySet<string> = new Set<ServiceBookingMode>([
+  'ONLINE',
+  'REQUEST_WITH_DATE',
+  'REQUEST_NO_DATE',
+  'DISABLED',
+])
+
+export function parseBookingMode(value: unknown): ServiceBookingMode | undefined {
+  return typeof value === 'string' && VALID_BOOKING_MODES.has(value)
+    ? (value as ServiceBookingMode)
+    : undefined
+}
+
+/** Canonical 4-level booking mode for any service (including legacy docs without `bookingMode`). */
+export function resolveServiceBookingMode(
+  service: Pick<Service, 'active' | 'requestOnly' | 'bookingMode'>,
+): ServiceBookingMode {
+  if (!service.active) return 'DISABLED'
+  if (service.bookingMode) return service.bookingMode
+  if (service.requestOnly === true) return 'REQUEST_NO_DATE'
+  return 'ONLINE'
 }
 
 /**
@@ -116,6 +143,10 @@ export function normalizeServiceDocument(raw: Record<string, unknown>): Service 
         .filter(Boolean)
     : undefined
 
+  const rawBookingMode = parseBookingMode(raw.bookingMode)
+  const active = Boolean(raw.active)
+  const effectiveBookingMode = rawBookingMode ? (!active ? 'DISABLED' : rawBookingMode) : undefined
+
   return {
     nameDe,
     nameIt,
@@ -127,8 +158,11 @@ export function normalizeServiceDocument(raw: Record<string, unknown>): Service 
     priceCents: Number(raw.priceCents),
     ...(priceMaxCents !== undefined ? { priceMaxCents } : {}),
     ...(allowedEmployeeIds && allowedEmployeeIds.length > 0 ? { allowedEmployeeIds } : {}),
-    ...(raw.requestOnly === true ? { requestOnly: true } : {}),
-    active: Boolean(raw.active),
+    ...(effectiveBookingMode ? { bookingMode: effectiveBookingMode } : {}),
+    ...(raw.requestOnly === true || effectiveBookingMode === 'REQUEST_NO_DATE'
+      ? { requestOnly: true }
+      : {}),
+    active,
     sortOrder:
       typeof raw.sortOrder === 'number' && Number.isFinite(raw.sortOrder)
         ? Math.max(0, Math.min(9999, Math.round(raw.sortOrder)))
@@ -192,6 +226,7 @@ function formatInputPrice(priceCents: number): string {
 }
 
 export function serviceFormInputOf(service: ServiceDraft): ServiceFormInput {
+  const bookingMode = resolveServiceBookingMode(service)
   return {
     nameDe: service.nameDe,
     nameIt: service.nameIt,
@@ -209,8 +244,9 @@ export function serviceFormInputOf(service: ServiceDraft): ServiceFormInput {
         ? formatInputPrice(service.priceMaxCents)
         : '',
     allowedEmployeeIds: service.allowedEmployeeIds ?? [],
-    requestOnly: Boolean(service.requestOnly),
-    active: service.active,
+    bookingMode,
+    requestOnly: bookingMode === 'REQUEST_NO_DATE',
+    active: bookingMode !== 'DISABLED',
   }
 }
 
@@ -317,6 +353,10 @@ export function validateServiceForm(
     new Set((input.allowedEmployeeIds ?? []).map((id) => id.trim()).filter(Boolean)),
   )
 
+  const effectiveBookingMode: ServiceBookingMode =
+    input.bookingMode ??
+    (!input.active ? 'DISABLED' : input.requestOnly ? 'REQUEST_NO_DATE' : 'ONLINE')
+
   if (Object.keys(issues).length > 0 || durationMinutes === null || priceCents === null) {
     return { ok: false, issues }
   }
@@ -332,15 +372,38 @@ export function validateServiceForm(
       priceCents,
       ...(priceMaxCents !== undefined ? { priceMaxCents } : {}),
       ...(allowedEmployeeIds.length > 0 ? { allowedEmployeeIds } : {}),
-      ...(input.requestOnly ? { requestOnly: true } : {}),
-      active: input.active,
+      bookingMode: effectiveBookingMode,
+      ...(effectiveBookingMode === 'REQUEST_NO_DATE' ? { requestOnly: true } : {}),
+      active: effectiveBookingMode !== 'DISABLED',
     },
   }
 }
 
+export type SelectionBookingMode = 'ONLINE' | 'REQUEST_WITH_DATE' | 'REQUEST_NO_DATE'
+
+/**
+ * Effective booking mode for a customer's selected services.
+ * The most restrictive mode wins: REQUEST_NO_DATE > REQUEST_WITH_DATE > ONLINE.
+ */
+export function selectionBookingMode(
+  services: readonly Pick<Service, 'active' | 'requestOnly' | 'bookingMode'>[],
+): SelectionBookingMode {
+  let mode: SelectionBookingMode = 'ONLINE'
+  for (const service of services) {
+    const resolved = resolveServiceBookingMode(service)
+    if (resolved === 'REQUEST_NO_DATE') return 'REQUEST_NO_DATE'
+    if (resolved === 'REQUEST_WITH_DATE') mode = 'REQUEST_WITH_DATE'
+  }
+  return mode
+}
+
 /** True when at least one selected service requires an unscheduled request-only flow. */
-export function isRequestOnlySelection(services: readonly Pick<Service, 'requestOnly'>[]): boolean {
-  return services.some((service) => service.requestOnly === true)
+export function isRequestOnlySelection(
+  services: readonly Pick<Service, 'requestOnly' | 'bookingMode'>[],
+): boolean {
+  return services.some(
+    (service) => service.bookingMode === 'REQUEST_NO_DATE' || service.requestOnly === true,
+  )
 }
 
 /** Display order: `sortOrder` ascending, then German name. */
@@ -356,4 +419,31 @@ export function sortServicesByOrder<T extends Pick<ServiceDraft, 'sortOrder' | '
 export function nextServiceSortOrder(services: readonly Pick<ServiceDraft, 'sortOrder'>[]): number {
   if (services.length === 0) return 0
   return Math.max(...services.map((service) => service.sortOrder)) + 1
+}
+
+export type ServiceEmployeeSummary = {
+  id: string
+  displayName: string
+  /** Empty or omitted means the employee is not restricted to specific services. */
+  serviceIds?: readonly string[]
+}
+
+/**
+ * Returns the employees who can perform `service`, combining both the employee's
+ * `serviceIds` allowlist and the service's `allowedEmployeeIds` allowlist.
+ */
+export function eligibleEmployeesForService<T extends ServiceEmployeeSummary>(
+  service: Pick<Service, 'allowedEmployeeIds'> & { id: string },
+  employees: readonly T[],
+): T[] {
+  return employees.filter((emp) => {
+    const employeeOffersService =
+      !emp.serviceIds || emp.serviceIds.length === 0 || emp.serviceIds.includes(service.id)
+    if (!employeeOffersService) return false
+    return (
+      !service.allowedEmployeeIds ||
+      service.allowedEmployeeIds.length === 0 ||
+      service.allowedEmployeeIds.includes(emp.id)
+    )
+  })
 }

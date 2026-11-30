@@ -43,6 +43,14 @@ export const bookingSettingsSchema = v.object({
 })
 export type BookingSettings = v.InferOutput<typeof bookingSettingsSchema>
 
+export const serviceBookingModeSchema = v.picklist([
+  'ONLINE',
+  'REQUEST_WITH_DATE',
+  'REQUEST_NO_DATE',
+  'DISABLED',
+] as const)
+export type ServiceBookingMode = v.InferOutput<typeof serviceBookingModeSchema>
+
 export const serviceSchema = v.object({
   nameDe: v.pipe(v.string(), v.minLength(1), v.maxLength(120)),
   nameIt: v.pipe(v.string(), v.minLength(1), v.maxLength(120)),
@@ -56,7 +64,9 @@ export const serviceSchema = v.object({
   priceMaxCents: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
   /** When non-empty, only these employee UIDs can perform the service. Empty/omitted = any employee. */
   allowedEmployeeIds: v.optional(v.array(v.pipe(v.string(), v.minLength(1)))),
-  /** When true, customers can only submit an unscheduled inquiry (no date/time picker). */
+  /** 4-level booking behavior: ONLINE, REQUEST_WITH_DATE, REQUEST_NO_DATE, DISABLED. */
+  bookingMode: v.optional(serviceBookingModeSchema),
+  /** Legacy flag kept in sync with `bookingMode === 'REQUEST_NO_DATE'`. */
   requestOnly: v.optional(v.boolean()),
   active: v.boolean(),
   /** Lower values appear first in booking, price list, and admin. */

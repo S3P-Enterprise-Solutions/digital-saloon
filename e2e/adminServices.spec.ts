@@ -139,10 +139,11 @@ test.describe('admin services @smoke', () => {
       .getByRole('button', { name: 'Waschen, föhnen / Lavaggio e piega bearbeiten' })
       .click()
     const form = editor(page, 'Leistung bearbeiten')
-    await form.getByLabel('Online buchbar').uncheck()
+    await form.getByLabel('Buchbarkeit').click()
+    await page.getByRole('option', { name: 'Stufe 4: Nicht buchbar' }).click()
     await form.getByRole('button', { name: 'Speichern' }).click()
     await expect(page.getByRole('status')).toHaveText('Gespeichert.')
-    await expect(page.getByText('Nicht online buchbar')).toBeVisible()
+    await expect(page.getByText('Stufe 4: Nicht buchbar')).toBeVisible()
 
     await expect.poll(async () => (await getService('blow-dry'))?.active).toBe(false)
 

@@ -115,6 +115,10 @@ export type Messages = {
   'book.requestOnlyTag': string
   'book.requestOnlyCartHint': string
   'book.requestOnlyNotice': string
+  'book.requestWithDateTag': string
+  'book.requestWithDateCartHint': string
+  'book.requestWithDateNotice': string
+  'book.submitRequestWithDate': string
   'book.estimatedDuration': string
   'book.requestNotes': string
   'book.requestNotesPlaceholder': string
@@ -321,9 +325,19 @@ export type Messages = {
   'admin.fieldRequestOnly': string
   'admin.fieldRequestOnlyHint': string
   'admin.requestOnlyTag': string
+  'admin.fieldBookingMode': string
+  'admin.bookingModeOnline': string
+  'admin.bookingModeOnlineHint': string
+  'admin.bookingModeRequestWithDate': string
+  'admin.bookingModeRequestWithDateHint': string
+  'admin.bookingModeRequestNoDate': string
+  'admin.bookingModeRequestNoDateHint': string
+  'admin.bookingModeDisabled': string
+  'admin.bookingModeDisabledHint': string
   'admin.fieldAllowedEmployees': string
   'admin.fieldAllowedEmployeesHint': string
   'admin.allEmployees': string
+  'admin.noEmployeesAssigned': string
   'admin.inactiveTag': string
   'admin.cancelEdit': string
   'admin.priceError': string
@@ -856,11 +870,17 @@ export const de: Messages = {
   'book.step2TitleRequestOnly': 'Schritt 2 von 2: Wünsche & Kontaktdaten',
   'book.continueToDate': 'Weiter zur Terminauswahl',
   'book.continueToRequest': 'Weiter zur Anfrage',
-  'book.requestOnlyTag': 'Nur auf Anfrage',
+  'book.requestOnlyTag': 'Anfrage ohne Termin',
   'book.requestOnlyCartHint':
     'Enthält eine Leistung auf Anfrage – der gesamte Termin wird ohne Datumsauswahl angefragt.',
   'book.requestOnlyNotice':
     'Mindestens eine gewählte Leistung ist nur auf Anfrage möglich. Wählen Sie keinen fixen Tag – teilen Sie uns einfach Ihre zeitlichen Wünsche und Notizen mit. Der Salon meldet sich mit einem Terminvorschlag bei Ihnen.',
+  'book.requestWithDateTag': 'Anfrage mit Termin',
+  'book.requestWithDateCartHint':
+    'Enthält eine Leistung mit Bestätigung – Ihr Wunschtermin wird vom Salon bestätigt.',
+  'book.requestWithDateNotice':
+    'Wählen Sie Ihren Wunschtermin. Der Salon prüft Ihre Anfrage und bestätigt den Termin.',
+  'book.submitRequestWithDate': 'Termin anfragen',
   'book.estimatedDuration': 'Geschätzte Dauer: ca. {minutes} Min.',
   'book.requestNotes': 'Terminwünsche & Notizen',
   'book.requestNotesPlaceholder':
@@ -1090,10 +1110,24 @@ export const de: Messages = {
   'admin.fieldRequestOnlyHint':
     'Kund:innen können keinen Tag wählen, sondern senden eine unverbindliche Anfrage mit geschätzter Dauer sowie Wünschen und Notizen.',
   'admin.requestOnlyTag': 'Auf Anfrage',
+  'admin.fieldBookingMode': 'Buchbarkeit',
+  'admin.bookingModeOnline': 'Stufe 1: Direkt online buchbar',
+  'admin.bookingModeOnlineHint':
+    'Kund:innen wählen Datum und Uhrzeit und der Termin ist sofort bestätigt.',
+  'admin.bookingModeRequestWithDate': 'Stufe 2: Anfrage mit Termin',
+  'admin.bookingModeRequestWithDateHint':
+    'Kund:innen wählen Datum und Uhrzeit und senden eine Anfrage; der Salon bestätigt.',
+  'admin.bookingModeRequestNoDate': 'Stufe 3: Anfrage ohne Termin',
+  'admin.bookingModeRequestNoDateHint':
+    'Kund:innen senden nur Wünsche und Notizen ohne Datumsauswahl; der Salon legt Termin und Dauer fest.',
+  'admin.bookingModeDisabled': 'Stufe 4: Nicht buchbar',
+  'admin.bookingModeDisabledHint':
+    'Leistung ist auf der Website und in der Online-Buchung ausgeblendet.',
   'admin.fieldAllowedEmployees': 'Mitarbeiter*innen (optional)',
   'admin.fieldAllowedEmployeesHint':
     'Leer lassen, wenn alle Mitarbeiter*innen diese Leistung ausführen dürfen.',
   'admin.allEmployees': 'Alle Mitarbeiter*innen',
+  'admin.noEmployeesAssigned': 'Keine Mitarbeiter*innen',
   'admin.inactiveTag': 'Nicht online buchbar',
   'admin.cancelEdit': 'Abbrechen',
   'admin.priceError': 'Bitte einen Betrag wie 26 oder 26,50 eingeben.',
@@ -1664,11 +1698,17 @@ export const it: Messages = {
   'book.step2TitleRequestOnly': 'Passo 2 di 2: Preferenze e contatti',
   'book.continueToDate': 'Continua alla scelta della data',
   'book.continueToRequest': 'Continua alla richiesta',
-  'book.requestOnlyTag': 'Solo su richiesta',
+  'book.requestOnlyTag': 'Richiesta senza data',
   'book.requestOnlyCartHint':
     'Include un servizio su richiesta – l’intero appuntamento verrà richiesto senza scelta della data.',
   'book.requestOnlyNotice':
     'Almeno un servizio selezionato è disponibile solo su richiesta. Non serve scegliere una data fissa: indicaci le tue preferenze di orario e le note. Il salone ti ricontatterà per fissare l’appuntamento.',
+  'book.requestWithDateTag': 'Richiesta con data',
+  'book.requestWithDateCartHint':
+    'Include un servizio con conferma – la data scelta verrà confermata dal salone.',
+  'book.requestWithDateNotice':
+    'Scegliete la data desiderata. Il salone verificherà e confermerà la vostra richiesta.',
+  'book.submitRequestWithDate': 'Richiedi appuntamento',
   'book.estimatedDuration': 'Durata stimata: ca. {minutes} min',
   'book.requestNotes': 'Preferenze di data/orario e note',
   'book.requestNotesPlaceholder':
@@ -1894,10 +1934,23 @@ export const it: Messages = {
   'admin.fieldRequestOnlyHint':
     'I clienti non scelgono una data, ma inviano una richiesta con durata stimata, preferenze e note.',
   'admin.requestOnlyTag': 'Su richiesta',
+  'admin.fieldBookingMode': 'Prenotabilità',
+  'admin.bookingModeOnline': 'Livello 1: Prenotabile online',
+  'admin.bookingModeOnlineHint':
+    'I clienti scelgono data e ora e l’appuntamento è subito confermato.',
+  'admin.bookingModeRequestWithDate': 'Livello 2: Richiesta con data',
+  'admin.bookingModeRequestWithDateHint':
+    'I clienti scelgono data e ora e inviano una richiesta; il salone conferma.',
+  'admin.bookingModeRequestNoDate': 'Livello 3: Richiesta senza data',
+  'admin.bookingModeRequestNoDateHint':
+    'I clienti inviano solo preferenze e note senza scelta della data; il salone fissa data e durata.',
+  'admin.bookingModeDisabled': 'Livello 4: Non prenotabile',
+  'admin.bookingModeDisabledHint': 'Il servizio è nascosto sul sito e nella prenotazione online.',
   'admin.fieldAllowedEmployees': 'Collaboratori (opzionale)',
   'admin.fieldAllowedEmployeesHint':
     'Lasciare vuoto se tutti i collaboratori possono eseguire questo servizio.',
   'admin.allEmployees': 'Tutti i collaboratori',
+  'admin.noEmployeesAssigned': 'Nessun collaboratore',
   'admin.inactiveTag': 'Non prenotabile online',
   'admin.cancelEdit': 'Annulla',
   'admin.priceError': 'Inserite un importo come 26 o 26,50.',

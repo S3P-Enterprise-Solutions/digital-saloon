@@ -4,6 +4,7 @@ import * as v from 'valibot'
 import { serviceSchema } from './schemas'
 import {
   bilingualServiceName,
+  eligibleEmployeesForService,
   emptyServiceFormInput,
   isRequestOnlySelection,
   localizedServiceDescription,
@@ -11,6 +12,8 @@ import {
   nextServiceSortOrder,
   normalizeServiceDocument,
   parsePriceCents,
+  resolveServiceBookingMode,
+  selectionBookingMode,
   serviceFormInputOf,
   sortServicesByOrder,
   splitBilingual,
@@ -107,6 +110,7 @@ describe('validateServiceForm', () => {
         descriptionIt: 'Lavaggio, taglio, finish',
         durationMinutes: 30,
         priceCents: 2600,
+        bookingMode: 'ONLINE',
         active: true,
       },
     })
@@ -191,6 +195,7 @@ describe('validateServiceForm', () => {
         durationMaxMinutes: 45,
         priceCents: 2600,
         priceMaxCents: 3550,
+        bookingMode: 'ONLINE',
         active: true,
       },
     })
@@ -272,6 +277,7 @@ describe('serviceFormInputOf', () => {
         descriptionIt: 'Radice',
         durationMinutes: 120,
         priceCents: 8505,
+        bookingMode: 'DISABLED',
         active: false,
       },
     })
@@ -291,6 +297,7 @@ describe('serviceFormInputOf', () => {
         durationMaxMinutes: 150,
         priceCents: 8505,
         priceMaxCents: 11000,
+        bookingMode: 'DISABLED',
         active: false,
       },
     })
@@ -350,11 +357,65 @@ describe('requestOnly services', () => {
       expect(validated.value.requestOnly).toBe(true)
     }
 
-    const regular = validateServiceForm({ ...formInput, requestOnly: false })
+    const regular = validateServiceForm({
+      ...formInput,
+      bookingMode: 'ONLINE',
+      requestOnly: false,
+    })
     expect(regular.ok).toBe(true)
     if (regular.ok) {
       expect(regular.value.requestOnly).toBeUndefined()
+      expect(regular.value.bookingMode).toBe('ONLINE')
     }
+  })
+
+  it('resolves and validates all 4 booking modes', () => {
+    expect(resolveServiceBookingMode({ active: true })).toBe('ONLINE')
+    expect(resolveServiceBookingMode({ active: true, requestOnly: true })).toBe('REQUEST_NO_DATE')
+    expect(resolveServiceBookingMode({ active: true, bookingMode: 'REQUEST_WITH_DATE' })).toBe(
+      'REQUEST_WITH_DATE',
+    )
+    expect(resolveServiceBookingMode({ active: false, bookingMode: 'ONLINE' })).toBe('DISABLED')
+
+    const withDate = validateServiceForm({ ...validInput, bookingMode: 'REQUEST_WITH_DATE' })
+    expect(withDate.ok).toBe(true)
+    if (withDate.ok) {
+      expect(withDate.value.bookingMode).toBe('REQUEST_WITH_DATE')
+      expect(withDate.value.active).toBe(true)
+      expect(withDate.value.requestOnly).toBeUndefined()
+    }
+
+    const noDate = validateServiceForm({ ...validInput, bookingMode: 'REQUEST_NO_DATE' })
+    expect(noDate.ok).toBe(true)
+    if (noDate.ok) {
+      expect(noDate.value.bookingMode).toBe('REQUEST_NO_DATE')
+      expect(noDate.value.active).toBe(true)
+      expect(noDate.value.requestOnly).toBe(true)
+    }
+
+    const disabled = validateServiceForm({ ...validInput, bookingMode: 'DISABLED' })
+    expect(disabled.ok).toBe(true)
+    if (disabled.ok) {
+      expect(disabled.value.bookingMode).toBe('DISABLED')
+      expect(disabled.value.active).toBe(false)
+      expect(disabled.value.requestOnly).toBeUndefined()
+    }
+  })
+
+  it('picks the most restrictive booking mode across selected services', () => {
+    expect(selectionBookingMode([{ active: true, bookingMode: 'ONLINE' }])).toBe('ONLINE')
+    expect(
+      selectionBookingMode([
+        { active: true, bookingMode: 'ONLINE' },
+        { active: true, bookingMode: 'REQUEST_WITH_DATE' },
+      ]),
+    ).toBe('REQUEST_WITH_DATE')
+    expect(
+      selectionBookingMode([
+        { active: true, bookingMode: 'REQUEST_WITH_DATE' },
+        { active: true, bookingMode: 'REQUEST_NO_DATE' },
+      ]),
+    ).toBe('REQUEST_NO_DATE')
   })
 
   it('switches entire selection to request-only when at least one service is requestOnly', () => {
@@ -362,5 +423,38 @@ describe('requestOnly services', () => {
     expect(isRequestOnlySelection([{ requestOnly: false }, {}])).toBe(false)
     expect(isRequestOnlySelection([{}, { requestOnly: true }])).toBe(true)
     expect(isRequestOnlySelection([{ requestOnly: true }, { requestOnly: true }])).toBe(true)
+  })
+})
+
+describe('eligibleEmployeesForService', () => {
+  const employees = [
+    { id: 'anna', displayName: 'Anna', serviceIds: [] },
+    { id: 'maria', displayName: 'Maria', serviceIds: ['svc-cut'] },
+    { id: 'lisa', displayName: 'Lisa', serviceIds: ['svc-color'] },
+  ]
+
+  it('includes employees whose serviceIds are empty or include the service', () => {
+    expect(eligibleEmployeesForService({ id: 'svc-cut' }, employees).map((e) => e.id)).toEqual([
+      'anna',
+      'maria',
+    ])
+    expect(eligibleEmployeesForService({ id: 'svc-other' }, employees).map((e) => e.id)).toEqual([
+      'anna',
+    ])
+  })
+
+  it('intersects service allowedEmployeeIds with employee serviceIds', () => {
+    expect(
+      eligibleEmployeesForService(
+        { id: 'svc-cut', allowedEmployeeIds: ['maria', 'lisa'] },
+        employees,
+      ).map((e) => e.id),
+    ).toEqual(['maria'])
+  })
+
+  it('returns empty when no active employee is allowed', () => {
+    expect(
+      eligibleEmployeesForService({ id: 'svc-cut', allowedEmployeeIds: ['removed'] }, employees),
+    ).toEqual([])
   })
 })

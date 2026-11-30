@@ -33,6 +33,21 @@ export const ServiceRow = styled('div')(({ theme }) => ({
     fontSize: '0.875rem',
     color: theme.palette.text.secondary,
   },
+  '& .service-employees': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: theme.spacing(0.75),
+    marginTop: theme.spacing(0.5),
+    fontSize: '0.8125rem',
+    color: theme.palette.text.secondary,
+    '&.is-empty': {
+      color: theme.palette.warning.dark,
+    },
+  },
+  '& .service-employees-icon': {
+    fontSize: '1rem',
+    flexShrink: 0,
+  },
   '& .service-duration': {
     fontSize: '0.875rem',
     color: theme.palette.text.secondary,
@@ -46,7 +61,7 @@ export const ServiceRow = styled('div')(({ theme }) => ({
     minWidth: '4.5rem',
     textAlign: 'right',
   },
-  '& .service-inactive': {
+  '& .service-mode': {
     display: 'inline-block',
     marginLeft: theme.spacing(1),
     padding: '1px 8px',
@@ -56,6 +71,22 @@ export const ServiceRow = styled('div')(({ theme }) => ({
     fontWeight: 500,
     color: theme.palette.text.secondary,
     verticalAlign: 'middle',
+    '&.is-online': {
+      borderColor: theme.palette.success.light,
+      color: theme.palette.success.dark,
+    },
+    '&.is-request-date': {
+      borderColor: theme.palette.info.light,
+      color: theme.palette.info.dark,
+    },
+    '&.is-request-nodate': {
+      borderColor: theme.palette.warning.light,
+      color: theme.palette.warning.dark,
+    },
+    '&.is-disabled': {
+      borderColor: theme.palette.divider,
+      color: theme.palette.text.secondary,
+    },
   },
   '&.is-inactive .service-name, &.is-inactive .service-price': {
     color: brand.espressoMuted,
