@@ -23,6 +23,7 @@ import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined'
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 
 import { getActiveBrandModule } from '../brands/active'
+import type { AppMode } from '../data/appMode'
 import { telHref } from '../data/phone'
 import type { Salon } from '../data/schemas'
 import { isPublicQueryRoot } from '../hooks/queryKeys'
@@ -40,6 +41,7 @@ export type AdminNavItem = 'calendar' | 'pending' | 'customers' | 'settings'
 export type AppShellProps = {
   salon: Salon | null
   email: string | null
+  appMode?: AppMode
   activeAdminNav: AdminNavItem | null
   /** `full` lets the page own its width (home page bands); `wide` suits dashboards. */
   contentWidth: 'contained' | 'wide' | 'full'
@@ -61,6 +63,7 @@ export type AppShellProps = {
 export const AppShell: React.FunctionComponent<AppShellProps> = ({
   salon,
   email,
+  appMode = 'all',
   activeAdminNav,
   contentWidth,
   isNavigating = false,
@@ -87,7 +90,9 @@ export const AppShell: React.FunctionComponent<AppShellProps> = ({
   const isOnline = useOnlineStatus()
   const showTopProgress = isNavigating || isFetching
   const activeBrand = getActiveBrandModule()
-  const showBalayageNav = activeBrand.features.balayage === true
+  const showCustomerNav = appMode !== 'admin'
+  const showStaffLogin = appMode === 'all'
+  const showBalayageNav = showCustomerNav && activeBrand.features.balayage === true
   const FooterBrand = activeBrand.shell?.FooterBrand
   const [mobileMenuAnchor, setMobileMenuAnchor] = useState<HTMLElement | null>(null)
 
@@ -221,7 +226,7 @@ export const AppShell: React.FunctionComponent<AppShellProps> = ({
                   <LogoutOutlinedIcon />
                 </IconButton>
               </>
-            ) : (
+            ) : showCustomerNav ? (
               <>
                 <Button
                   variant="contained"
@@ -267,7 +272,7 @@ export const AppShell: React.FunctionComponent<AppShellProps> = ({
                   </>
                 ) : null}
               </>
-            )}
+            ) : null}
           </nav>
         </Container>
         {email ? (
@@ -359,7 +364,7 @@ export const AppShell: React.FunctionComponent<AppShellProps> = ({
             <FooterLink type="button" onClick={onPrivacyClick}>
               {t('footer.privacy')}
             </FooterLink>
-            {email ? null : (
+            {email || !showStaffLogin ? null : (
               <FooterLink type="button" onClick={onLoginClick}>
                 {t('nav.staffLogin')}
               </FooterLink>

@@ -39,10 +39,18 @@ const binExt = process.platform === 'win32' ? '.cmd' : ''
 const viteBin = join(root, 'node_modules', '.bin', `vite${binExt}`)
 const firebaseBin = join(root, 'node_modules', '.bin', `firebase${binExt}`)
 
-console.log(`[deploy] Building frontend for ${brand}…`)
-execFileSync(viteBin, ['build'], {
+console.log(`[deploy] Building customer frontend for ${brand}…`)
+execFileSync(viteBin, ['build', '--outDir', 'dist/customer'], {
   cwd: root,
-  env: mergedEnv,
+  env: { ...mergedEnv, VITE_APP_MODE: 'customer' },
+  stdio: 'inherit',
+  shell: process.platform === 'win32',
+})
+
+console.log(`[deploy] Building admin frontend for ${brand}…`)
+execFileSync(viteBin, ['build', '--outDir', 'dist/admin'], {
+  cwd: root,
+  env: { ...mergedEnv, VITE_APP_MODE: 'admin' },
   stdio: 'inherit',
   shell: process.platform === 'win32',
 })

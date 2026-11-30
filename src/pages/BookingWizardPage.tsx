@@ -32,13 +32,11 @@ import {
   type BookingContactIssue,
 } from '../data/phone'
 import { arePricesVisible } from '../data/salonConfig'
-import type { ServiceBookingMode } from '../data/schemas'
 import {
   formatServiceDurationRange,
   formatServicePriceRange,
   localizedServiceDescription,
   localizedServiceName,
-  resolveServiceBookingMode,
   selectionBookingMode,
 } from '../data/serviceForm'
 import type { BookableEmployeePublic } from '../data/employeeAdminApi'
@@ -51,37 +49,6 @@ const bookingFailureMessages: Record<BookingFailure, MessageKey> = {
   slotTaken: 'book.error.slotTaken',
   serviceUnavailable: 'book.error.serviceUnavailable',
   failed: 'book.error.submitFailed',
-}
-
-type ServiceBookingModeChipProps = {
-  mode: ServiceBookingMode
-}
-
-const ServiceBookingModeChip: React.FunctionComponent<ServiceBookingModeChipProps> = ({ mode }) => {
-  const { t } = useLocale()
-  if (mode === 'REQUEST_NO_DATE') {
-    return (
-      <Chip
-        size="small"
-        variant="outlined"
-        color="primary"
-        label={t('book.requestOnlyTag')}
-        sx={{ mt: 0.5, height: 22, fontSize: '0.72rem' }}
-      />
-    )
-  }
-  if (mode === 'REQUEST_WITH_DATE') {
-    return (
-      <Chip
-        size="small"
-        variant="outlined"
-        color="info"
-        label={t('book.requestWithDateTag')}
-        sx={{ mt: 0.5, height: 22, fontSize: '0.72rem' }}
-      />
-    )
-  }
-  return null
 }
 
 const contactIssueMessages: Record<BookingContactIssue, MessageKey> = {
@@ -351,7 +318,6 @@ export const BookingWizardPage: React.FunctionComponent<BookingWizardPageProps> 
                       <Typography sx={{ fontWeight: 600, fontSize: '0.95rem', lineHeight: 1.3 }}>
                         {localizedServiceName(service, locale)}
                       </Typography>
-                      <ServiceBookingModeChip mode={resolveServiceBookingMode(service)} />
                       {description ? (
                         <Typography
                           variant="body2"

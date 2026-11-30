@@ -24,6 +24,7 @@ export const SERVER_ACTIVITY_ACTIONS = [
   'admin_reservation_confirmed',
   'admin_reservation_declined',
   'admin_reservation_cancelled',
+  'admin_reservation_deleted',
   'admin_reservation_updated',
   'admin_reservation_completed',
   'admin_demo_mode_toggled',

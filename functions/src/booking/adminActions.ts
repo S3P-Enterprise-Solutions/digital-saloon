@@ -11,7 +11,10 @@ import {
   notifyCustomerRescheduled,
 } from './customerNotify'
 import { toPublicReservationView } from './findByToken'
-import { syncReservationToGoogleCalendar } from '../googleCalendar/sync'
+import {
+  deleteReservationFromGoogleCalendar,
+  syncReservationToGoogleCalendar,
+} from '../googleCalendar/sync'
 import { recordActivityLog } from '../logging/activityLog'
 import {
   lockIdForStart,
@@ -186,6 +189,53 @@ export const adminCancelReservation = onCall({ region: functionsRegion }, async 
   })
   const after = await ref.get()
   return { reservation: viewOf(after) }
+})
+
+export const adminDeleteReservation = onCall({ region: functionsRegion }, async (request) => {
+  await assertStaff(request)
+  if (!isObject(request.data)) throw new HttpsError('invalid-argument', 'Invalid payload.')
+  if (request.data.confirmed !== true) {
+    throw new HttpsError('invalid-argument', 'Deletion must be confirmed.')
+  }
+  const reservationId = requireReservationId(request.data)
+  const { db, salonId, ref, snap } = await loadReservation(reservationId)
+  const beforeData = snap.data() ?? {}
+
+  const hasStartAt = typeof beforeData.startAt === 'string' && beforeData.startAt.trim().length > 0
+  const startAt = hasStartAt ? new Date(beforeData.startAt as string) : null
+  const empId = typeof beforeData.employeeId === 'string' ? beforeData.employeeId : null
+  const lockRef =
+    startAt && !Number.isNaN(startAt.getTime())
+      ? db
+          .collection('salons')
+          .doc(salonId)
+          .collection('slotLocks')
+          .doc(lockIdForStart(startAt, empId))
+      : null
+
+  await db.runTransaction(async (tx) => {
+    const fresh = await tx.get(ref)
+    const lockSnap = lockRef ? await tx.get(lockRef) : null
+    if (!fresh.exists) {
+      throw new HttpsError('not-found', 'Reservation not found.')
+    }
+    tx.delete(ref)
+    if (lockRef && lockSnap?.exists && lockSnap.data()?.reservationId === reservationId) {
+      tx.delete(lockRef)
+    }
+  })
+
+  await deleteReservationFromGoogleCalendar(reservationId, beforeData, db, salonId)
+  await recordActivityLog({
+    request,
+    action: 'admin_reservation_deleted',
+    source: 'server',
+    path: '/admin',
+    details: { reservationId },
+    db,
+    salonId,
+  })
+  return { deleted: true as const, reservationId }
 })
 
 export const completeReservation = onCall({ region: functionsRegion }, async (request) => {

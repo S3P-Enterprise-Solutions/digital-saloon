@@ -280,6 +280,11 @@ export type Messages = {
   'admin.cancel': string
   'admin.quickDetails': string
   'admin.reschedule': string
+  'admin.deleteReservation': string
+  'admin.deleteConfirmTitle': string
+  'admin.deleteConfirmBody': string
+  'admin.deleteConfirmAction': string
+  'admin.deleteFailed': string
   'admin.cancelConfirmTitle': string
   'admin.cancelConfirmBody': string
   'admin.cancelConfirmAction': string
@@ -731,6 +736,7 @@ export type Messages = {
   'admin.activityLogsAction.admin_reservation_confirmed': string
   'admin.activityLogsAction.admin_reservation_declined': string
   'admin.activityLogsAction.admin_reservation_cancelled': string
+  'admin.activityLogsAction.admin_reservation_deleted': string
   'admin.activityLogsAction.admin_reservation_updated': string
   'admin.activityLogsAction.admin_reservation_completed': string
   'admin.activityLogsAction.admin_demo_mode_toggled': string
@@ -1062,6 +1068,12 @@ export const de: Messages = {
   'admin.cancel': 'Stornieren',
   'admin.quickDetails': 'Details anzeigen',
   'admin.reschedule': 'Umbuchen',
+  'admin.deleteReservation': 'Termin löschen',
+  'admin.deleteConfirmTitle': 'Termin endgültig löschen?',
+  'admin.deleteConfirmBody':
+    'Der Termin wird dauerhaft gelöscht und der Slot wieder freigegeben. Es wird keine Stornierungs-E-Mail versendet. Diese Aktion kann nicht rückgängig gemacht werden.',
+  'admin.deleteConfirmAction': 'Ja, löschen',
+  'admin.deleteFailed': 'Termin konnte nicht gelöscht werden. Bitte erneut versuchen.',
   'admin.cancelConfirmTitle': 'Termin stornieren?',
   'admin.cancelConfirmBody':
     'Der Termin wird storniert und der Slot wieder freigegeben. Das lässt sich nicht rückgängig machen.',
@@ -1571,6 +1583,7 @@ export const de: Messages = {
   'admin.activityLogsAction.admin_reservation_confirmed': 'Termin bestätigt',
   'admin.activityLogsAction.admin_reservation_declined': 'Termin abgelehnt',
   'admin.activityLogsAction.admin_reservation_cancelled': 'Termin storniert (Admin)',
+  'admin.activityLogsAction.admin_reservation_deleted': 'Termin gelöscht (Admin)',
   'admin.activityLogsAction.admin_reservation_updated': 'Termin bearbeitet',
   'admin.activityLogsAction.admin_reservation_completed': 'Termin abgeschlossen',
   'admin.activityLogsAction.admin_demo_mode_toggled': 'Demo-Modus geändert',
@@ -1895,6 +1908,12 @@ export const it: Messages = {
   'admin.cancel': 'Annulla',
   'admin.quickDetails': 'Mostra dettagli',
   'admin.reschedule': 'Riprogramma',
+  'admin.deleteReservation': 'Elimina appuntamento',
+  'admin.deleteConfirmTitle': 'Eliminare definitivamente l’appuntamento?',
+  'admin.deleteConfirmBody':
+    'L’appuntamento verrà eliminato definitivamente e lo slot liberato. Non verrà inviata alcuna e-mail di annullamento. Questa azione non può essere annullata.',
+  'admin.deleteConfirmAction': 'Sì, elimina',
+  'admin.deleteFailed': 'Impossibile eliminare l’appuntamento. Riprova.',
   'admin.cancelConfirmTitle': 'Annullare l’appuntamento?',
   'admin.cancelConfirmBody':
     'L’appuntamento verrà annullato e lo slot liberato. Non si può annullare questa azione.',
@@ -2398,6 +2417,7 @@ export const it: Messages = {
   'admin.activityLogsAction.admin_reservation_confirmed': 'Appuntamento confermato',
   'admin.activityLogsAction.admin_reservation_declined': 'Appuntamento rifiutato',
   'admin.activityLogsAction.admin_reservation_cancelled': 'Appuntamento annullato (admin)',
+  'admin.activityLogsAction.admin_reservation_deleted': 'Appuntamento eliminato (admin)',
   'admin.activityLogsAction.admin_reservation_updated': 'Appuntamento modificato',
   'admin.activityLogsAction.admin_reservation_completed': 'Appuntamento completato',
   'admin.activityLogsAction.admin_demo_mode_toggled': 'Modalità demo modificata',

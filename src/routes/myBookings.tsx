@@ -1,8 +1,9 @@
 import type * as React from 'react'
 import { lazy, Suspense, useState } from 'react'
-import { createRoute, useNavigate } from '@tanstack/react-router'
+import { createRoute, redirect, useNavigate } from '@tanstack/react-router'
 
 import { CardListSkeleton } from '../components/LoadingSkeletons'
+import { getAppMode } from './appMode'
 import { absoluteManagementUrl } from '../data/savedBookings'
 import { mailtoShareHref, shareOrCopyLink } from '../data/shareLink'
 import { useManageReservation } from '../hooks/useManageReservation'
@@ -44,6 +45,11 @@ function SavedBookingItem(props: {
 export const myBookingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/my-bookings',
+  beforeLoad: () => {
+    if (getAppMode() === 'admin') {
+      throw redirect({ to: '/admin' })
+    }
+  },
   component: function MyBookingsRoute() {
     const navigate = useNavigate()
     const saved = useSavedBookings()

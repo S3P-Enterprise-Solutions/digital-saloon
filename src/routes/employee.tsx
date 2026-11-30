@@ -6,6 +6,7 @@ import { isEmployeeManagementEnabled } from '../brands/employeeManagement'
 import { useAuth } from '../auth/AuthProvider'
 import { PageLoadingFallback } from '../components/LoadingSkeletons'
 import { PushNotificationsControl } from '../components/PushNotificationsControl'
+import { getAppMode } from './appMode'
 import { listRange } from '../data/calendarRange'
 import { todayYmdInTimeZone } from '../data/calendarMath'
 import type { WeeklyDraft } from '../data/openingHoursForm'
@@ -117,7 +118,7 @@ const EmployeeLayoutRoute: React.FunctionComponent = () => {
         void navigate({ to: '/login' }).then(() => {
           signOut.mutate(undefined, {
             onSuccess: () => {
-              void navigate({ to: '/', replace: true })
+              void navigate({ to: getAppMode() === 'admin' ? '/login' : '/', replace: true })
             },
           })
         })
@@ -140,8 +141,12 @@ export const employeeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/employee',
   beforeLoad: () => {
-    if (!employeeManagementEnabled()) {
+    const appMode = getAppMode()
+    if (appMode === 'customer') {
       throw redirect({ to: '/' })
+    }
+    if (!employeeManagementEnabled()) {
+      throw redirect({ to: appMode === 'admin' ? '/admin' : '/' })
     }
   },
   component: EmployeeLayoutRoute,

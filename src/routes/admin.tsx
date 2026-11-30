@@ -8,6 +8,7 @@ import { isEmployeeManagementEnabled } from '../brands/employeeManagement'
 import { useAuth } from '../auth/AuthProvider'
 import { PageLoadingFallback } from '../components/LoadingSkeletons'
 import { PushNotificationsControl } from '../components/PushNotificationsControl'
+import { getAppMode } from './appMode'
 import { listRange, startOfWeekYmd } from '../data/calendarRange'
 import { addCalendarDays, todayYmdInTimeZone } from '../data/calendarMath'
 import { monthSlotQueryPlan, viennaTodayYmd } from '../data/bookingCalendar'
@@ -190,6 +191,11 @@ const AdminLayoutRoute: React.FunctionComponent = () => {
 export const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/admin',
+  beforeLoad: () => {
+    if (getAppMode() === 'customer') {
+      throw redirect({ to: '/' })
+    }
+  },
   component: AdminLayoutRoute,
 })
 
@@ -237,6 +243,7 @@ const AdminIndexRoute: React.FunctionComponent = () => {
   const weekRange = weekQueryRange(weekStart)
   const weekReservations = useAdminReservations(weekRange.startIso, weekRange.endIso, weekReady)
   const weekBlockedSlots = useBlockedSlots(weekRange.startIso, weekRange.endIso, weekReady)
+  const reservationActions = useAdminReservationActions()
   const setSlotPrivacy = useSetBlockedSlotPrivacy()
   const plan =
     weekReady &&
@@ -312,6 +319,14 @@ const AdminIndexRoute: React.FunctionComponent = () => {
           to: '/admin/manual',
           search: { reservationId, ...weekSearch },
         })
+      }}
+      onDeleteReservation={async (reservationId) => {
+        await reservationActions.remove.mutateAsync(reservationId)
+      }}
+      deleteBusy={reservationActions.remove.isPending}
+      deleteError={reservationActions.remove.isError ? t('admin.deleteFailed') : null}
+      onClearDeleteError={() => {
+        reservationActions.remove.reset()
       }}
       employees={employees.data}
       selectedEmployeeId={selectedEmployeeId}

@@ -59,7 +59,7 @@ function actionLabelKey(action: ActivityAction): MessageKey {
 }
 
 function actionChipColor(action: ActivityAction): ChipProps['color'] {
-  if (action === 'admin_login_failed') return 'error'
+  if (action === 'admin_login_failed' || action === 'admin_reservation_deleted') return 'error'
   if (action === 'reservation_created' || action === 'admin_reservation_created') return 'success'
   if (action === 'reservation_cancelled' || action === 'admin_reservation_cancelled') {
     return 'warning'

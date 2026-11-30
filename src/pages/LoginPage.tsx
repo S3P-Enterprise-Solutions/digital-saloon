@@ -14,7 +14,7 @@ export type LoginPageProps = {
   /** Seeded emulator account shown as a hint and prefilled; `null` in production. */
   devCredentials: LoginCredentials | null
   onSuccess: () => void
-  onHomeClick: () => void
+  onHomeClick?: () => void
 }
 
 export const LoginPage: React.FunctionComponent<LoginPageProps> = ({
@@ -73,9 +73,11 @@ export const LoginPage: React.FunctionComponent<LoginPageProps> = ({
         <Button type="submit" variant="contained" disabled={signIn.isPending}>
           {signIn.isPending ? t('login.submitting') : t('login.submit')}
         </Button>
-        <Button type="button" onClick={onHomeClick}>
-          {t('login.backHome')}
-        </Button>
+        {onHomeClick ? (
+          <Button type="button" onClick={onHomeClick}>
+            {t('login.backHome')}
+          </Button>
+        ) : null}
       </Stack>
     </Paper>
   )

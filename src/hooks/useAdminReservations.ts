@@ -6,6 +6,7 @@ import {
   confirmReservationAdmin,
   createManualReservationAdmin,
   declineReservationAdmin,
+  deleteReservationAdmin,
   updateManualReservationAdmin,
 } from '../data/adminBookingApi'
 import { fetchReservationsInRange } from '../data/reservations'
@@ -48,6 +49,12 @@ export function useAdminReservationActions() {
       void invalidate()
     },
   })
+  const remove = useMutation({
+    mutationFn: deleteReservationAdmin,
+    onSuccess: () => {
+      void invalidate()
+    },
+  })
   const complete = useMutation({
     mutationFn: completeReservationAdmin,
     onSuccess: () => {
@@ -67,5 +74,5 @@ export function useAdminReservationActions() {
     },
   })
 
-  return { confirm, decline, cancel, complete, createManual, updateManual }
+  return { confirm, decline, cancel, remove, complete, createManual, updateManual }
 }

@@ -84,9 +84,24 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: npm --prefix functions ci
 
-      - name: Build frontend for ${{ matrix.brand }}
-        run: pnpm build
+      - name: Build customer frontend for ${{ matrix.brand }}
+        run: pnpm build:customer
         env:
+          VITE_APP_MODE: customer
+          VITE_BRAND: ${{ matrix.brand }}
+          VITE_SALON_ID: ${{ matrix.salonId }}
+          VITE_SHOW_PRICES: ${{ vars[format('VITE_SHOW_PRICES_{0}', matrix.brand)] || 'true' }}
+          VITE_FIREBASE_API_KEY: ${{ secrets[format('VITE_FIREBASE_API_KEY_{0}', matrix.brand)] }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets[format('VITE_FIREBASE_AUTH_DOMAIN_{0}', matrix.brand)] || format('{0}.firebaseapp.com', matrix.projectId) }}
+          VITE_FIREBASE_PROJECT_ID: ${{ matrix.projectId }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets[format('VITE_FIREBASE_STORAGE_BUCKET_{0}', matrix.brand)] || format('{0}.firebasestorage.app', matrix.projectId) }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets[format('VITE_FIREBASE_MESSAGING_SENDER_ID_{0}', matrix.brand)] }}
+          VITE_FIREBASE_APP_ID: ${{ secrets[format('VITE_FIREBASE_APP_ID_{0}', matrix.brand)] }}
+
+      - name: Build admin frontend for ${{ matrix.brand }}
+        run: pnpm build:admin
+        env:
+          VITE_APP_MODE: admin
           VITE_BRAND: ${{ matrix.brand }}
           VITE_SALON_ID: ${{ matrix.salonId }}
           VITE_SHOW_PRICES: ${{ vars[format('VITE_SHOW_PRICES_{0}', matrix.brand)] || 'true' }}
@@ -133,4 +148,4 @@ jobs:
           } > "functions/.env.${{ matrix.projectId }}"
           printf '%s' "$SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npx -y firebase-tools deploy --only hosting,firestore:rules,firestore:indexes,storage,functions --project "${{ matrix.projectId }}" --non-interactive --force
+          npx -y firebase-tools deploy --only hosting:customer,hosting:admin,firestore:rules,firestore:indexes,storage,functions --project "${{ matrix.projectId }}" --non-interactive --force
