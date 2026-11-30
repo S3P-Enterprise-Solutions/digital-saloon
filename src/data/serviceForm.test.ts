@@ -423,6 +423,14 @@ describe('requestOnly services', () => {
     expect(isRequestOnlySelection([{ requestOnly: false }, {}])).toBe(false)
     expect(isRequestOnlySelection([{}, { requestOnly: true }])).toBe(true)
     expect(isRequestOnlySelection([{ requestOnly: true }, { requestOnly: true }])).toBe(true)
+    // Explicit bookingMode takes precedence over a stale legacy requestOnly flag.
+    expect(isRequestOnlySelection([{ bookingMode: 'ONLINE', requestOnly: true }])).toBe(false)
+    expect(isRequestOnlySelection([{ bookingMode: 'REQUEST_WITH_DATE', requestOnly: true }])).toBe(
+      false,
+    )
+    expect(isRequestOnlySelection([{ bookingMode: 'REQUEST_NO_DATE', requestOnly: false }])).toBe(
+      true,
+    )
   })
 })
 

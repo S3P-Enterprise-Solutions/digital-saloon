@@ -159,9 +159,13 @@ export function normalizeServiceDocument(raw: Record<string, unknown>): Service 
     ...(priceMaxCents !== undefined ? { priceMaxCents } : {}),
     ...(allowedEmployeeIds && allowedEmployeeIds.length > 0 ? { allowedEmployeeIds } : {}),
     ...(effectiveBookingMode ? { bookingMode: effectiveBookingMode } : {}),
-    ...(raw.requestOnly === true || effectiveBookingMode === 'REQUEST_NO_DATE'
-      ? { requestOnly: true }
-      : {}),
+    ...(effectiveBookingMode
+      ? effectiveBookingMode === 'REQUEST_NO_DATE'
+        ? { requestOnly: true }
+        : {}
+      : raw.requestOnly === true
+        ? { requestOnly: true }
+        : {}),
     active,
     sortOrder:
       typeof raw.sortOrder === 'number' && Number.isFinite(raw.sortOrder)
@@ -401,8 +405,8 @@ export function selectionBookingMode(
 export function isRequestOnlySelection(
   services: readonly Pick<Service, 'requestOnly' | 'bookingMode'>[],
 ): boolean {
-  return services.some(
-    (service) => service.bookingMode === 'REQUEST_NO_DATE' || service.requestOnly === true,
+  return services.some((service) =>
+    service.bookingMode ? service.bookingMode === 'REQUEST_NO_DATE' : service.requestOnly === true,
   )
 }
 

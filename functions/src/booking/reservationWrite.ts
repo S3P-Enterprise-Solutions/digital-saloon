@@ -205,14 +205,15 @@ async function loadActiveServicesForBooking(
     if (!data.active || bookingMode === 'DISABLED') {
       return { ok: false, code: 'SERVICE_INACTIVE', message: 'Service is not active.' }
     }
-    if (bookingMode === 'REQUEST_NO_DATE' || data.requestOnly === true) {
+    const effectiveMode = bookingMode ?? (data.requestOnly === true ? 'REQUEST_NO_DATE' : null)
+    if (effectiveMode === 'REQUEST_NO_DATE') {
       requestOnly = true
       requiresManualConfirmation = true
       allExplicitOnline = false
-    } else if (bookingMode === 'REQUEST_WITH_DATE') {
+    } else if (effectiveMode === 'REQUEST_WITH_DATE') {
       requiresManualConfirmation = true
       allExplicitOnline = false
-    } else if (bookingMode !== 'ONLINE') {
+    } else if (effectiveMode !== 'ONLINE') {
       allExplicitOnline = false
     }
     const minDuration = Number(data.durationMinutes)

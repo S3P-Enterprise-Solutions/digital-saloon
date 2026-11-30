@@ -125,6 +125,10 @@ const ServiceEditorForm: React.FunctionComponent<ServiceEditorFormProps> = ({
   const [values, setValues] = useState(initial)
   const [errors, setErrors] = useState<Partial<Record<ServiceFormField, string>>>({})
   const [saveError, setSaveError] = useState<string | null>(null)
+  const currentMode: ServiceBookingMode =
+    values.bookingMode ??
+    (!values.active ? 'DISABLED' : values.requestOnly ? 'REQUEST_NO_DATE' : 'ONLINE')
+  const currentModeOption = bookingModeOptionOf(currentMode)
 
   const update = (
     field: Exclude<
@@ -294,40 +298,32 @@ const ServiceEditorForm: React.FunctionComponent<ServiceEditorFormProps> = ({
           <FormHelperText>{t('admin.fieldAllowedEmployeesHint')}</FormHelperText>
         </FormControl>
       ) : null}
-      {(() => {
-        const currentMode: ServiceBookingMode =
-          values.bookingMode ??
-          (!values.active ? 'DISABLED' : values.requestOnly ? 'REQUEST_NO_DATE' : 'ONLINE')
-        const currentOption = bookingModeOptionOf(currentMode)
-        return (
-          <FormControl fullWidth size="small">
-            <InputLabel id="service-booking-mode-label" shrink>
-              {t('admin.fieldBookingMode')}
-            </InputLabel>
-            <Select<ServiceBookingMode>
-              labelId="service-booking-mode-label"
-              value={currentMode}
-              onChange={(event: SelectChangeEvent<ServiceBookingMode>) => {
-                const nextMode = event.target.value as ServiceBookingMode
-                setValues((current) => ({
-                  ...current,
-                  bookingMode: nextMode,
-                  active: nextMode !== 'DISABLED',
-                  requestOnly: nextMode === 'REQUEST_NO_DATE',
-                }))
-              }}
-              input={<OutlinedInput notched label={t('admin.fieldBookingMode')} />}
-            >
-              {BOOKING_MODE_OPTIONS.map((option) => (
-                <MenuItem key={option.value} value={option.value}>
-                  {t(option.labelKey)}
-                </MenuItem>
-              ))}
-            </Select>
-            <FormHelperText>{t(currentOption.hintKey)}</FormHelperText>
-          </FormControl>
-        )
-      })()}
+      <FormControl fullWidth size="small">
+        <InputLabel id="service-booking-mode-label" shrink>
+          {t('admin.fieldBookingMode')}
+        </InputLabel>
+        <Select<ServiceBookingMode>
+          labelId="service-booking-mode-label"
+          value={currentMode}
+          onChange={(event: SelectChangeEvent<ServiceBookingMode>) => {
+            const nextMode = event.target.value as ServiceBookingMode
+            setValues((current) => ({
+              ...current,
+              bookingMode: nextMode,
+              active: nextMode !== 'DISABLED',
+              requestOnly: nextMode === 'REQUEST_NO_DATE',
+            }))
+          }}
+          input={<OutlinedInput notched label={t('admin.fieldBookingMode')} />}
+        >
+          {BOOKING_MODE_OPTIONS.map((option) => (
+            <MenuItem key={option.value} value={option.value}>
+              {t(option.labelKey)}
+            </MenuItem>
+          ))}
+        </Select>
+        <FormHelperText>{t(currentModeOption.hintKey)}</FormHelperText>
+      </FormControl>
       {saveError ? (
         <Alert severity="error">{t('admin.saveFailed', { message: saveError })}</Alert>
       ) : null}
