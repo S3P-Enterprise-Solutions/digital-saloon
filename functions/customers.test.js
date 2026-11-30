@@ -9,7 +9,9 @@ import {
   extractCustomerNameFromCalendarTitle,
   extractRecurringCalendarCustomers,
   isLikelyPrivateOrNonCustomerEvent,
+  maxYearMonth,
   nameOrderInsensitiveKey,
+  toYearMonth,
 } from './lib/customers/matching.js'
 
 describe('customer smart calendar matching & seeding', () => {
@@ -71,7 +73,22 @@ describe('customer smart calendar matching & seeding', () => {
     assert.equal(candidates[0].firstName, 'Maria')
     assert.equal(candidates[0].lastName, 'Rossi')
     assert.equal(candidates[0].visitCount, 3)
-    assert.equal(candidates[0].lastVisitAt, '2026-06-20T14:00:00.000Z')
+    assert.equal(candidates[0].lastVisitMonth, '2026-06')
+  })
+
+  it('normalizes and compares last visit values as YYYY-MM without a day', () => {
+    assert.equal(toYearMonth('2026-06-20T14:00:00.000Z'), '2026-06')
+    // 23:30 UTC on Jan 31 is 00:30 CET on Feb 1 in Europe/Vienna
+    assert.equal(toYearMonth('2026-01-31T23:30:00.000Z'), '2026-02')
+    assert.equal(toYearMonth('2026-11'), '2026-11')
+    assert.equal(toYearMonth(''), null)
+    assert.equal(toYearMonth(null), null)
+    assert.equal(toYearMonth('not-a-date'), null)
+
+    assert.equal(maxYearMonth('2025-12', '2026-01-15T10:00:00.000Z'), '2026-01')
+    assert.equal(maxYearMonth('2026-06', '2026-03'), '2026-06')
+    assert.equal(maxYearMonth(null, '2026-04-05T09:00:00.000Z'), '2026-04')
+    assert.equal(maxYearMonth(null, null), null)
   })
 
   it('matches calendar event titles in both First Last and Last First order', () => {

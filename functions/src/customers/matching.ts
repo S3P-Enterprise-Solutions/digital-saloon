@@ -312,6 +312,44 @@ export function extractCustomerNameFromCalendarTitle(
   }
 }
 
+const YEAR_MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/
+const VIENNA_TZ = 'Europe/Vienna'
+
+/**
+ * Converts an ISO timestamp or YYYY-MM string into a year-month string (`YYYY-MM`, no day)
+ * in Europe/Vienna time. Returns null when empty or unparseable.
+ */
+export function toYearMonth(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  if (YEAR_MONTH_PATTERN.test(trimmed)) return trimmed
+  const date = new Date(trimmed)
+  if (!Number.isFinite(date.getTime())) return null
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: VIENNA_TZ,
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(date)
+  const year = parts.find((p) => p.type === 'year')?.value
+  const month = parts.find((p) => p.type === 'month')?.value
+  if (!year || !month) return null
+  const formatted = `${year}-${month}`
+  return YEAR_MONTH_PATTERN.test(formatted) ? formatted : null
+}
+
+/** Returns the chronologically later YYYY-MM value, or null if neither is valid. */
+export function maxYearMonth(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): string | null {
+  const ymA = toYearMonth(a)
+  const ymB = toYearMonth(b)
+  if (!ymA) return ymB
+  if (!ymB) return ymA
+  return ymB > ymA ? ymB : ymA
+}
+
 export type CalendarEventForSeeding = {
   title?: string | null
   startAt: string
@@ -325,7 +363,7 @@ export type RecurringCalendarCustomerCandidate = {
   normalizedFullName: string
   orderInsensitiveKey: string
   visitCount: number
-  lastVisitAt: string
+  lastVisitMonth: string | null
 }
 
 /**
@@ -344,7 +382,7 @@ export function extractRecurringCalendarCustomers(
       normalizedFullName: string
       orderInsensitiveKey: string
       visitCount: number
-      lastVisitAt: string
+      lastVisitMonth: string | null
     }
   >()
 
@@ -354,6 +392,7 @@ export function extractRecurringCalendarCustomers(
     const extracted = extractCustomerNameFromCalendarTitle(event.title)
     if (!extracted) continue
 
+    const eventMonth = toYearMonth(event.startAt)
     const existing = groups.get(extracted.orderInsensitiveKey)
     if (!existing) {
       groups.set(extracted.orderInsensitiveKey, {
@@ -362,13 +401,11 @@ export function extractRecurringCalendarCustomers(
         normalizedFullName: extracted.normalizedFullName,
         orderInsensitiveKey: extracted.orderInsensitiveKey,
         visitCount: 1,
-        lastVisitAt: event.startAt,
+        lastVisitMonth: eventMonth,
       })
     } else {
       existing.visitCount += 1
-      if (new Date(event.startAt).getTime() > new Date(existing.lastVisitAt).getTime()) {
-        existing.lastVisitAt = event.startAt
-      }
+      existing.lastVisitMonth = maxYearMonth(existing.lastVisitMonth, eventMonth)
       // Prefer an occurrence that has both first and last name if earlier one had only one word.
       if (!existing.lastName && extracted.lastName) {
         existing.firstName = extracted.firstName

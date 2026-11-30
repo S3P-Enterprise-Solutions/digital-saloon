@@ -1,4 +1,4 @@
-import { getFirestore } from 'firebase-admin/firestore'
+import { FieldValue, getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 
 import { assertStaff } from '../authz'
@@ -11,6 +11,7 @@ import {
   nameOrderInsensitiveKey,
   normalizeCustomerEmail,
   normalizeCustomerName,
+  toYearMonth,
 } from './matching'
 import { customersCollection, type CustomerDoc, type CustomerWithId } from './store'
 
@@ -44,10 +45,14 @@ function toCustomerWithId(id: string, data: FirebaseFirestore.DocumentData): Cus
         ? data.source
         : 'MANUAL',
     visitCount: typeof data.visitCount === 'number' ? data.visitCount : 0,
-    lastVisitAt: typeof data.lastVisitAt === 'string' ? data.lastVisitAt : null,
+    lastVisitMonth: toYearMonth(
+      typeof data.lastVisitMonth === 'string'
+        ? data.lastVisitMonth
+        : typeof data.lastVisitAt === 'string'
+          ? data.lastVisitAt
+          : null,
+    ),
     archived: Boolean(data.archived),
-    createdAt: String(data.createdAt ?? ''),
-    updatedAt: String(data.updatedAt ?? ''),
   }
 }
 
@@ -111,9 +116,8 @@ export const listCustomers = onCall({ region: functionsRegion }, async (request)
   }
 
   customers.sort((a, b) => {
-    const aTime = a.lastVisitAt ? new Date(a.lastVisitAt).getTime() : 0
-    const bTime = b.lastVisitAt ? new Date(b.lastVisitAt).getTime() : 0
-    if (bTime !== aTime) return bTime - aTime
+    const monthCmp = (b.lastVisitMonth ?? '').localeCompare(a.lastVisitMonth ?? '')
+    if (monthCmp !== 0) return monthCmp
     return a.normalizedFullName.localeCompare(b.normalizedFullName)
   })
 
@@ -395,7 +399,6 @@ export const saveCustomer = onCall({ region: functionsRegion }, async (request) 
 
   const normalizedFullName = normalizeCustomerName(firstName, lastName)
   const nameKey = nameOrderInsensitiveKey(normalizedFullName)
-  const nowIso = new Date().toISOString()
 
   if (customerId) {
     const ref = col.doc(customerId)
@@ -403,6 +406,14 @@ export const saveCustomer = onCall({ region: functionsRegion }, async (request) 
     if (!existing.exists) {
       throw new HttpsError('not-found', 'Customer not found.')
     }
+    const existingData = existing.data()!
+    const lastVisitMonth = toYearMonth(
+      typeof existingData.lastVisitMonth === 'string'
+        ? existingData.lastVisitMonth
+        : typeof existingData.lastVisitAt === 'string'
+          ? existingData.lastVisitAt
+          : null,
+    )
     await ref.update({
       firstName,
       lastName,
@@ -411,7 +422,10 @@ export const saveCustomer = onCall({ region: functionsRegion }, async (request) 
       email,
       phone,
       stylistNotes,
-      updatedAt: nowIso,
+      lastVisitMonth,
+      lastVisitAt: FieldValue.delete(),
+      createdAt: FieldValue.delete(),
+      updatedAt: FieldValue.delete(),
     })
     const after = await ref.get()
     return { customer: toCustomerWithId(after.id, after.data()!) }
@@ -428,10 +442,8 @@ export const saveCustomer = onCall({ region: functionsRegion }, async (request) 
     stylistNotes,
     source: 'MANUAL',
     visitCount: 0,
-    lastVisitAt: null,
+    lastVisitMonth: null,
     archived: false,
-    createdAt: nowIso,
-    updatedAt: nowIso,
   }
   await ref.set(doc)
   return { customer: { id: ref.id, ...doc } }
@@ -455,9 +467,21 @@ export const archiveCustomer = onCall({ region: functionsRegion }, async (reques
     throw new HttpsError('not-found', 'Customer not found.')
   }
 
+  const existingData = snap.data()!
+  const lastVisitMonth = toYearMonth(
+    typeof existingData.lastVisitMonth === 'string'
+      ? existingData.lastVisitMonth
+      : typeof existingData.lastVisitAt === 'string'
+        ? existingData.lastVisitAt
+        : null,
+  )
+
   await ref.update({
     archived: true,
-    updatedAt: new Date().toISOString(),
+    lastVisitMonth,
+    lastVisitAt: FieldValue.delete(),
+    createdAt: FieldValue.delete(),
+    updatedAt: FieldValue.delete(),
   })
 
   return { ok: true as const }

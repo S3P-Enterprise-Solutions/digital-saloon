@@ -71,7 +71,7 @@ export const AdminHomePage: React.FunctionComponent<AdminHomePageProps> = ({
   privacyToggleError = null,
   onToggleBlockedSlotPrivacy,
 }) => {
-  const { t, intlLocale } = useLocale()
+  const { t } = useLocale()
   const [menu, setMenu] = useState<{
     reservationId: string
     anchorEl: HTMLElement
@@ -84,11 +84,6 @@ export const AdminHomePage: React.FunctionComponent<AdminHomePageProps> = ({
           .flatMap((day) => day.blockedEntries)
           .find((entry) => entry.block.id === selectedBlockedSlotId)?.block ?? null)
       : null
-  const revenue = new Intl.NumberFormat(intlLocale, {
-    style: 'currency',
-    currency: 'EUR',
-    maximumFractionDigits: 0,
-  }).format((plan?.totals.revenueCents ?? 0) / 100)
 
   return (
     <Stack spacing={3}>
@@ -129,10 +124,6 @@ export const AdminHomePage: React.FunctionComponent<AdminHomePageProps> = ({
             <div>
               <dt>{t('admin.totalTime')}</dt>
               <dd>{formatBookedTime(plan.totals.bookedMinutes)}</dd>
-            </div>
-            <div>
-              <dt>{t('admin.totalRevenue')}</dt>
-              <dd>{revenue}</dd>
             </div>
           </WeekTotals>
         ) : null}

@@ -31,6 +31,18 @@ export function formatViennaDate(isoOrYmd: string, locale = 'de-AT'): string {
   }).format(date)
 }
 
+/** Formats a `YYYY-MM` string as localized month + year (no day). */
+export function formatYearMonth(yearMonth: string, locale = 'de-AT'): string {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(yearMonth)
+  if (!match) return yearMonth
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 15))
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: 'UTC',
+    month: 'long',
+    year: 'numeric',
+  }).format(date)
+}
+
 /** Next `count` calendar dates as YYYY-MM-DD in Europe/Vienna. */
 export function upcomingViennaDates(count: number, from: Date = new Date()): string[] {
   const dates: string[] = []
