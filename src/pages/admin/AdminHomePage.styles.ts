@@ -62,7 +62,7 @@ export const Toolbar = styled('div')(({ theme }) => ({
   [theme.breakpoints.down('md')]: {
     '& .toolbar-totals': {
       display: 'grid',
-      gridTemplateColumns: 'repeat(3, 1fr)',
+      gridTemplateColumns: 'repeat(2, 1fr)',
       paddingBlock: theme.spacing(1.5),
       borderBlock: `1px solid ${theme.palette.divider}`,
     },

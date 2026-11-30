@@ -24,7 +24,7 @@ import NotesOutlinedIcon from '@mui/icons-material/NotesOutlined'
 
 import { TableRowsSkeleton } from '../../components/LoadingSkeletons'
 import type { SaveCustomerInput } from '../../data/customersApi'
-import { formatViennaDateTime } from '../../data/dateFormat'
+import { formatYearMonth } from '../../data/dateFormat'
 import type { Customer } from '../../data/schemas'
 import { useLocale } from '../../i18n'
 
@@ -189,8 +189,8 @@ export const AdminCustomersPage: React.FunctionComponent<AdminCustomersPageProps
                   </TableCell>
                   <TableCell>{customer.visitCount}</TableCell>
                   <TableCell>
-                    {customer.lastVisitAt
-                      ? formatViennaDateTime(customer.lastVisitAt, intlLocale)
+                    {customer.lastVisitMonth
+                      ? formatYearMonth(customer.lastVisitMonth, intlLocale)
                       : '—'}
                   </TableCell>
                   <TableCell align="right">

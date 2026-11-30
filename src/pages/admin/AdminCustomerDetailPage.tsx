@@ -244,7 +244,14 @@ export const AdminCustomerDetailPage: React.FunctionComponent<AdminCustomerDetai
       {detail ? (
         <>
           <CustomerProfileForm
-            key={detail.customer.updatedAt || detail.customer.id}
+            key={[
+              detail.customer.id,
+              detail.customer.firstName,
+              detail.customer.lastName,
+              detail.customer.email ?? '',
+              detail.customer.phone ?? '',
+              detail.customer.stylistNotes ?? '',
+            ].join('\0')}
             customer={detail.customer}
             saving={saving}
             saved={saved}

@@ -1,13 +1,16 @@
-import { getFirestore, type Firestore } from 'firebase-admin/firestore'
+import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firestore'
 
 import { getSalonId } from '../config'
 import { normalizeEmployeeId } from '../googleCalendar/sync'
 import {
   customerDocIdForEmail,
   extractRecurringCalendarCustomers,
+  maxYearMonth,
   nameOrderInsensitiveKey,
   normalizeCustomerEmail,
   normalizeCustomerName,
+  readLastVisitMonth,
+  toYearMonth,
 } from './matching'
 
 export type CustomerSource = 'ONLINE' | 'MANUAL' | 'GOOGLE_CALENDAR'
@@ -22,16 +25,23 @@ export type CustomerDoc = {
   stylistNotes: string | null
   source: CustomerSource
   visitCount: number
-  lastVisitAt: string | null
+  lastVisitMonth: string | null
   archived: boolean
-  createdAt: string
-  updatedAt: string
 }
 
 export type CustomerWithId = CustomerDoc & { id: string }
 
 export function customersCollection(db: Firestore, salonId: string) {
   return db.collection('salons').doc(salonId).collection('customers')
+}
+
+/** Returns `FieldValue.delete()` entries only for legacy date fields still present on the doc. */
+export function legacyDateFieldDeletes(data: Record<string, unknown>): Record<string, FieldValue> {
+  const deletes: Record<string, FieldValue> = {}
+  if ('lastVisitAt' in data) deletes.lastVisitAt = FieldValue.delete()
+  if ('createdAt' in data) deletes.createdAt = FieldValue.delete()
+  if ('updatedAt' in data) deletes.updatedAt = FieldValue.delete()
+  return deletes
 }
 
 export type UpsertCustomerForBookingInput = {
@@ -66,24 +76,28 @@ export async function upsertCustomerForBooking(
   const nameKey = nameOrderInsensitiveKey(normalizedFullName)
   const normalizedEmail = normalizeCustomerEmail(input.email)
   const phone = input.phone?.trim() || null
-  const nowIso = new Date().toISOString()
+  const nextLastVisitMonth = toYearMonth(input.startAtIso)
 
   return db.runTransaction(async (tx) => {
     let matchedRef: FirebaseFirestore.DocumentReference | null = null
-    let prevData: Partial<CustomerDoc> | null = null
+    let prevData: (Partial<CustomerDoc> & { lastVisitAt?: string | null }) | null = null
 
     if (normalizedEmail) {
       const deterministicRef = col.doc(customerDocIdForEmail(normalizedEmail))
       const deterministicSnap = await tx.get(deterministicRef)
       if (deterministicSnap.exists) {
         matchedRef = deterministicRef
-        prevData = deterministicSnap.data() as Partial<CustomerDoc>
+        prevData = deterministicSnap.data() as Partial<CustomerDoc> & {
+          lastVisitAt?: string | null
+        }
       } else {
         // Also check for legacy email docs created before deterministic IDs.
         const byEmail = await tx.get(col.where('email', '==', normalizedEmail).limit(1))
         if (!byEmail.empty) {
           matchedRef = byEmail.docs[0]!.ref
-          prevData = byEmail.docs[0]!.data() as Partial<CustomerDoc>
+          prevData = byEmail.docs[0]!.data() as Partial<CustomerDoc> & {
+            lastVisitAt?: string | null
+          }
         }
       }
     }
@@ -99,18 +113,14 @@ export async function upsertCustomerForBooking(
         // or when incoming booking has no email.
         if (!existingEmail || !normalizedEmail) {
           matchedRef = nonArchived.ref
-          prevData = nonArchived.data() as Partial<CustomerDoc>
+          prevData = nonArchived.data() as Partial<CustomerDoc> & { lastVisitAt?: string | null }
         }
       }
     }
 
     if (matchedRef && prevData) {
-      const prevLastVisitMs = prevData.lastVisitAt ? new Date(prevData.lastVisitAt).getTime() : 0
-      const nextLastVisitMs = input.startAtIso ? new Date(input.startAtIso).getTime() : Number.NaN
-      const lastVisitAt =
-        input.startAtIso && Number.isFinite(nextLastVisitMs) && nextLastVisitMs >= prevLastVisitMs
-          ? input.startAtIso
-          : (prevData.lastVisitAt ?? input.startAtIso)
+      const prevLastVisitMonth = readLastVisitMonth(prevData as Record<string, unknown>)
+      const lastVisitMonth = maxYearMonth(prevLastVisitMonth, nextLastVisitMonth)
 
       const shouldIncrement =
         input.incrementVisit !== false &&
@@ -126,9 +136,9 @@ export async function upsertCustomerForBooking(
         ...(shouldIncrement
           ? { visitCount: (typeof prevData.visitCount === 'number' ? prevData.visitCount : 0) + 1 }
           : {}),
-        lastVisitAt,
+        lastVisitMonth,
         archived: false,
-        updatedAt: nowIso,
+        ...legacyDateFieldDeletes(prevData as Record<string, unknown>),
       })
       return matchedRef.id
     }
@@ -144,10 +154,8 @@ export async function upsertCustomerForBooking(
       stylistNotes: null,
       source: input.source,
       visitCount: 1,
-      lastVisitAt: input.startAtIso,
+      lastVisitMonth: nextLastVisitMonth,
       archived: false,
-      createdAt: nowIso,
-      updatedAt: nowIso,
     }
     tx.set(createdRef, doc)
     return createdRef.id
@@ -241,7 +249,6 @@ export async function seedCustomersFromCalendarEvents(
     }
   }
 
-  const nowIso = new Date().toISOString()
   let createdCount = 0
   const batchLimit = 450
   let batch = db.batch()
@@ -262,10 +269,8 @@ export async function seedCustomersFromCalendarEvents(
       stylistNotes: null,
       source: 'GOOGLE_CALENDAR',
       visitCount: candidate.visitCount,
-      lastVisitAt: candidate.lastVisitAt,
+      lastVisitMonth: candidate.lastVisitMonth,
       archived: false,
-      createdAt: nowIso,
-      updatedAt: nowIso,
     }
     batch.set(ref, doc)
     opsInBatch += 1

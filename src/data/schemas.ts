@@ -230,6 +230,8 @@ export type Employee = v.InferOutput<typeof employeeSchema>
 export const customerSourceSchema = v.picklist(['ONLINE', 'MANUAL', 'GOOGLE_CALENDAR'] as const)
 export type CustomerSource = v.InferOutput<typeof customerSourceSchema>
 
+export const yearMonthSchema = v.pipe(v.string(), v.regex(/^\d{4}-(0[1-9]|1[0-2])$/))
+
 export const customerSchema = v.object({
   id: v.pipe(v.string(), v.minLength(1)),
   firstName: v.string(),
@@ -241,10 +243,8 @@ export const customerSchema = v.object({
   stylistNotes: v.nullable(v.string()),
   source: customerSourceSchema,
   visitCount: v.number(),
-  lastVisitAt: v.nullable(v.string()),
+  lastVisitMonth: v.nullable(yearMonthSchema),
   archived: v.boolean(),
-  createdAt: v.string(),
-  updatedAt: v.string(),
 })
 export type Customer = v.InferOutput<typeof customerSchema>
 

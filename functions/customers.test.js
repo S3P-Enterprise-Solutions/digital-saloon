@@ -9,8 +9,12 @@ import {
   extractCustomerNameFromCalendarTitle,
   extractRecurringCalendarCustomers,
   isLikelyPrivateOrNonCustomerEvent,
+  maxYearMonth,
   nameOrderInsensitiveKey,
+  readLastVisitMonth,
+  toYearMonth,
 } from './lib/customers/matching.js'
+import { legacyDateFieldDeletes } from './lib/customers/store.js'
 
 describe('customer smart calendar matching & seeding', () => {
   it('identifies likely private or non-customer events in DE, IT, and EN', () => {
@@ -71,7 +75,41 @@ describe('customer smart calendar matching & seeding', () => {
     assert.equal(candidates[0].firstName, 'Maria')
     assert.equal(candidates[0].lastName, 'Rossi')
     assert.equal(candidates[0].visitCount, 3)
-    assert.equal(candidates[0].lastVisitAt, '2026-06-20T14:00:00.000Z')
+    assert.equal(candidates[0].lastVisitMonth, '2026-06')
+  })
+
+  it('normalizes and compares last visit values as YYYY-MM without a day', () => {
+    assert.equal(toYearMonth('2026-06-20T14:00:00.000Z'), '2026-06')
+    // 23:30 UTC on Jan 31 is 00:30 CET on Feb 1 in Europe/Vienna
+    assert.equal(toYearMonth('2026-01-31T23:30:00.000Z'), '2026-02')
+    assert.equal(toYearMonth('2026-11'), '2026-11')
+    assert.equal(toYearMonth(''), null)
+    assert.equal(toYearMonth(null), null)
+    assert.equal(toYearMonth('not-a-date'), null)
+
+    assert.equal(maxYearMonth('2025-12', '2026-01-15T10:00:00.000Z'), '2026-01')
+    assert.equal(maxYearMonth('2026-06', '2026-03'), '2026-06')
+    assert.equal(maxYearMonth(null, '2026-04-05T09:00:00.000Z'), '2026-04')
+    assert.equal(maxYearMonth(null, null), null)
+
+    assert.equal(readLastVisitMonth({ lastVisitMonth: '2026-08' }), '2026-08')
+    assert.equal(readLastVisitMonth({ lastVisitAt: '2026-05-12T10:00:00.000Z' }), '2026-05')
+    assert.equal(
+      readLastVisitMonth({ lastVisitMonth: '2026-08', lastVisitAt: '2026-05-12T10:00:00.000Z' }),
+      '2026-08',
+    )
+    assert.equal(readLastVisitMonth({}), null)
+
+    assert.deepEqual(Object.keys(legacyDateFieldDeletes({ lastVisitMonth: '2026-08' })), [])
+    assert.deepEqual(
+      Object.keys(
+        legacyDateFieldDeletes({
+          lastVisitAt: '2026-05-12T10:00:00.000Z',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        }),
+      ).sort(),
+      ['createdAt', 'lastVisitAt'],
+    )
   })
 
   it('matches calendar event titles in both First Last and Last First order', () => {

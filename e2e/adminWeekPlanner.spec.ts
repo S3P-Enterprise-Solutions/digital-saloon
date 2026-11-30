@@ -31,7 +31,7 @@ test.describe('admin week planner @smoke', () => {
     const totals = page.getByRole('definition').first()
     await expect(page.locator('dt', { hasText: 'Termine' })).toBeVisible()
     await expect(page.locator('dt', { hasText: 'Gebuchte Zeit' })).toBeVisible()
-    await expect(page.locator('dt', { hasText: 'Umsatz' })).toBeVisible()
+    await expect(page.locator('dt', { hasText: 'Umsatz' })).toHaveCount(0)
     await expect(totals).not.toHaveText('0')
 
     await expect(planner(page).getByText('Geschlossen').first()).toBeVisible()

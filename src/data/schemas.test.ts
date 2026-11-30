@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import * as v from 'valibot'
 
+import { formatYearMonth } from './dateFormat'
 import {
   bookingSettingsSchema,
+  customerSchema,
   employeeSchema,
   optionalSearchParam,
   reservationSchema,
@@ -169,5 +171,33 @@ describe('schemas', () => {
 
     expect(service.priceCents).toBe(2500)
     expect(service.sortOrder).toBe(0)
+  })
+
+  it('accepts customer master data with YYYY-MM lastVisitMonth and rejects day precision', () => {
+    const base = {
+      id: 'cust-1',
+      firstName: 'Maria',
+      lastName: 'Rossi',
+      normalizedFullName: 'maria rossi',
+      nameKey: 'maria rossi',
+      email: 'maria@example.com',
+      phone: '+43 660 123',
+      stylistNotes: null,
+      source: 'ONLINE',
+      visitCount: 2,
+      lastVisitMonth: '2026-06',
+      archived: false,
+    }
+
+    const parsed = v.parse(customerSchema, base)
+    expect(parsed.lastVisitMonth).toBe('2026-06')
+    expect(v.parse(customerSchema, { ...base, lastVisitMonth: null }).lastVisitMonth).toBeNull()
+    expect(() => v.parse(customerSchema, { ...base, lastVisitMonth: '2026-06-20' })).toThrow()
+    expect(() =>
+      v.parse(customerSchema, { ...base, lastVisitMonth: '2026-06-20T14:00:00.000Z' }),
+    ).toThrow()
+
+    expect(formatYearMonth('2026-06', 'de-AT')).toBe('Juni 2026')
+    expect(formatYearMonth('2026-06', 'it-IT')).toBe('giugno 2026')
   })
 })
