@@ -328,9 +328,7 @@ export const setBlockedSlotPrivacy = onCall({ region: functionsRegion }, async (
 })
 
 export type DeleteGoogleCalendarEventDeps = {
-  getSlot: (
-    slotId: string,
-  ) => Promise<{
+  getSlot: (slotId: string) => Promise<{
     exists: boolean
     data?: Omit<StoredBlockedSlot, 'id'>
     deleteDoc: () => Promise<void>
