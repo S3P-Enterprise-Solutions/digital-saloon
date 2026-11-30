@@ -140,6 +140,7 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
   const [email, setEmail] = useState(initialCustomer?.email ?? '')
   const [internalNote, setInternalNote] = useState(initialCustomer?.internalNote ?? '')
   const [pickedStartAt, setStartAt] = useState<string | null>(null)
+  const [durationDraft, setDurationDraft] = useState<string | null>(null)
   const [selectedHistoryItemId, setSelectedHistoryItemId] = useState<string | null>(null)
   const [unmatchedServiceNotice, setUnmatchedServiceNotice] = useState(false)
   const preferredMatchStartAt =
@@ -170,6 +171,17 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
     0,
   )
   const effectiveDurationMinutes = durationMinutesOverride ?? totalDurationMinutes
+  const durationInputValue = durationDraft ?? String(effectiveDurationMinutes)
+  const parseDurationMinutes = (raw: string): number | null => {
+    const trimmed = raw.trim()
+    if (!/^\d+$/.test(trimmed)) return null
+    const parsed = Number(trimmed)
+    return Number.isInteger(parsed) && parsed >= 5 && parsed <= 600 ? parsed : null
+  }
+  const durationDraftOutOfRange =
+    durationDraft !== null &&
+    durationDraft.trim() !== '' &&
+    parseDurationMinutes(durationDraft) === null
   const selectedServiceNames = useMemo(
     () => selectedServices.map((service) => localizedServiceName(service, locale)),
     [selectedServices, locale],
@@ -207,6 +219,7 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
     }
 
     if (item.durationMinutes > 0 && onDurationOverrideChange) {
+      setDurationDraft(null)
       onDurationOverrideChange(item.durationMinutes)
     }
 
@@ -320,6 +333,7 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
               onDurationOverrideChange
                 ? (minutes) => {
                     setStartAt(null)
+                    setDurationDraft(null)
                     onDurationOverrideChange(minutes)
                   }
                 : undefined
@@ -352,6 +366,7 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
                   aria-pressed={selected}
                   onClick={() => {
                     setStartAt(null)
+                    setDurationDraft(null)
                     setUnmatchedServiceNotice(false)
                     onToggleService(service.id)
                   }}
@@ -418,9 +433,10 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
                   <Button
                     size="small"
                     variant="outlined"
-                    disabled={effectiveDurationMinutes <= 15}
+                    disabled={effectiveDurationMinutes <= 5}
                     onClick={() => {
                       setStartAt(null)
+                      setDurationDraft(null)
                       onDurationOverrideChange(Math.max(5, effectiveDurationMinutes - 15))
                     }}
                   >
@@ -428,17 +444,38 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
                   </Button>
                   <TextField
                     label={t('admin.durationOverrideLabel')}
-                    type="number"
+                    type="text"
                     size="small"
-                    value={effectiveDurationMinutes}
+                    value={durationInputValue}
+                    error={durationDraftOutOfRange}
                     onChange={(event) => {
-                      const next = Number(event.target.value)
-                      if (Number.isInteger(next) && next >= 5 && next <= 600) {
+                      const raw = event.target.value
+                      if (!/^\d*$/.test(raw)) return
+                      setDurationDraft(raw)
+                      const parsed = parseDurationMinutes(raw)
+                      if (parsed !== null) {
                         setStartAt(null)
-                        onDurationOverrideChange(next === totalDurationMinutes ? null : next)
+                        onDurationOverrideChange(parsed === totalDurationMinutes ? null : parsed)
                       }
                     }}
-                    slotProps={{ htmlInput: { min: 5, max: 600, step: 5 } }}
+                    onBlur={() => {
+                      if (durationDraft === null) return
+                      const trimmed = durationDraft.trim()
+                      if (trimmed !== '') {
+                        const rawNum = Number(trimmed)
+                        if (Number.isFinite(rawNum)) {
+                          const clamped = Math.min(600, Math.max(5, Math.round(rawNum)))
+                          if (clamped !== effectiveDurationMinutes) {
+                            setStartAt(null)
+                          }
+                          onDurationOverrideChange(
+                            clamped === totalDurationMinutes ? null : clamped,
+                          )
+                        }
+                      }
+                      setDurationDraft(null)
+                    }}
+                    slotProps={{ htmlInput: { inputMode: 'numeric', pattern: '[0-9]*' } }}
                     sx={{ width: 170 }}
                   />
                   <Button
@@ -447,6 +484,7 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
                     disabled={effectiveDurationMinutes >= 600}
                     onClick={() => {
                       setStartAt(null)
+                      setDurationDraft(null)
                       onDurationOverrideChange(Math.min(600, effectiveDurationMinutes + 15))
                     }}
                   >
@@ -458,6 +496,7 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
                       size="small"
                       onClick={() => {
                         setStartAt(null)
+                        setDurationDraft(null)
                         onDurationOverrideChange(null)
                       }}
                     >

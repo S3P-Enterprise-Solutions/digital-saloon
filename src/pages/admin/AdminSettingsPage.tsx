@@ -32,6 +32,7 @@ import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined'
 import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined'
 import GroupOutlinedIcon from '@mui/icons-material/GroupOutlined'
 import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined'
+import SyncIcon from '@mui/icons-material/Sync'
 import type {
   EmployeeAccountInput,
   ManagedUserAccount,
@@ -545,69 +546,78 @@ const GoogleCalendarSection: React.FunctionComponent<GoogleCalendarSectionProps>
 
       {!state.loading && !state.error && status ? (
         <Stack spacing={2}>
-          {!status.configured ? (
-            <Alert severity="info">{t('admin.googleCalendarNotConfigured')}</Alert>
-          ) : !status.connected ? (
-            <Stack spacing={2}>
-              <Stack spacing={1}>
-                <Typography variant="subtitle2">{t('admin.googleCalendarStep1Title')}</Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {t('admin.googleCalendarStep1Hint')}
-                </Typography>
-                {status.serviceAccountEmail ? (
+          {!status.connected ? (
+            !status.configured ? (
+              <Alert severity="info">{t('admin.googleCalendarNotConfigured')}</Alert>
+            ) : (
+              <Stack spacing={2}>
+                <Stack spacing={1}>
+                  <Typography variant="subtitle2">{t('admin.googleCalendarStep1Title')}</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {t('admin.googleCalendarStep1Hint')}
+                  </Typography>
+                  {status.serviceAccountEmail ? (
+                    <Stack
+                      direction={{ xs: 'column', sm: 'row' }}
+                      spacing={1}
+                      sx={{ alignItems: { sm: 'center' } }}
+                    >
+                      <TextField
+                        value={status.serviceAccountEmail}
+                        size="small"
+                        slotProps={{ input: { readOnly: true } }}
+                        sx={{ flexGrow: 1, maxWidth: 460 }}
+                      />
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        onClick={handleCopyServiceAccountEmail}
+                      >
+                        {copiedEmail
+                          ? t('admin.googleCalendarEmailCopied')
+                          : t('admin.googleCalendarCopyEmail')}
+                      </Button>
+                    </Stack>
+                  ) : null}
+                </Stack>
+
+                <Stack spacing={1}>
+                  <Typography variant="subtitle2">{t('admin.googleCalendarStep2Title')}</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {t('admin.googleCalendarStep2Hint')}
+                  </Typography>
                   <Stack
                     direction={{ xs: 'column', sm: 'row' }}
-                    spacing={1}
+                    spacing={1.5}
                     sx={{ alignItems: { sm: 'center' } }}
                   >
                     <TextField
-                      value={status.serviceAccountEmail}
+                      label={t('admin.googleCalendarIdLabel')}
+                      placeholder="name@gmail.com"
+                      value={calendarIdInput}
+                      onChange={(event) => setCalendarIdInput(event.target.value)}
                       size="small"
-                      slotProps={{ input: { readOnly: true } }}
-                      sx={{ flexGrow: 1, maxWidth: 460 }}
+                      disabled={state.connecting}
+                      sx={{ flexGrow: 1, maxWidth: 420 }}
                     />
-                    <Button variant="outlined" size="small" onClick={handleCopyServiceAccountEmail}>
-                      {copiedEmail
-                        ? t('admin.googleCalendarEmailCopied')
-                        : t('admin.googleCalendarCopyEmail')}
+                    <Button
+                      variant="contained"
+                      disabled={!calendarIdInput.trim() || state.connecting}
+                      onClick={() => {
+                        state.onConnect(calendarIdInput.trim())
+                      }}
+                    >
+                      {t('admin.googleCalendarConnect')}
                     </Button>
                   </Stack>
-                ) : null}
-              </Stack>
-
-              <Stack spacing={1}>
-                <Typography variant="subtitle2">{t('admin.googleCalendarStep2Title')}</Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {t('admin.googleCalendarStep2Hint')}
-                </Typography>
-                <Stack
-                  direction={{ xs: 'column', sm: 'row' }}
-                  spacing={1.5}
-                  sx={{ alignItems: { sm: 'center' } }}
-                >
-                  <TextField
-                    label={t('admin.googleCalendarIdLabel')}
-                    placeholder="name@gmail.com"
-                    value={calendarIdInput}
-                    onChange={(event) => setCalendarIdInput(event.target.value)}
-                    size="small"
-                    disabled={state.connecting}
-                    sx={{ flexGrow: 1, maxWidth: 420 }}
-                  />
-                  <Button
-                    variant="contained"
-                    disabled={!calendarIdInput.trim() || state.connecting}
-                    onClick={() => {
-                      state.onConnect(calendarIdInput.trim())
-                    }}
-                  >
-                    {t('admin.googleCalendarConnect')}
-                  </Button>
                 </Stack>
               </Stack>
-            </Stack>
+            )
           ) : (
             <Stack spacing={2}>
+              {!status.configured ? (
+                <Alert severity="warning">{t('admin.googleCalendarNotConfigured')}</Alert>
+              ) : null}
               <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                 <Chip
                   color="success"
@@ -659,24 +669,29 @@ const GoogleCalendarSection: React.FunctionComponent<GoogleCalendarSectionProps>
                 <Alert severity="warning">{status.lastSyncError}</Alert>
               ) : null}
 
-              <Stack direction="row" spacing={1.5} sx={{ flexWrap: 'wrap', gap: 1.5 }}>
+              <Stack direction="row" useFlexGap spacing={1.5} sx={{ flexWrap: 'wrap' }}>
                 <Button
                   variant="contained"
+                  startIcon={<SyncIcon />}
                   disabled={
                     !status.calendarId ||
+                    !status.configured ||
                     state.syncing ||
                     state.importingHistory ||
                     state.disconnecting
                   }
                   onClick={state.onSyncNow}
                 >
-                  {t('admin.googleCalendarSyncNow')}
+                  {state.syncing
+                    ? t('admin.googleCalendarSyncing')
+                    : t('admin.googleCalendarSyncNow')}
                 </Button>
                 {state.onImportHistory ? (
                   <Button
                     variant="outlined"
                     disabled={
                       !status.calendarId ||
+                      !status.configured ||
                       state.syncing ||
                       state.importingHistory ||
                       state.disconnecting

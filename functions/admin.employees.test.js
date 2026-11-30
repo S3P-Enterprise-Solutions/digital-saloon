@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import {
   assertCanChangeEmployeeRole,
+  assertCanManageStaffAccount,
   assertCanSetEmployeeBookable,
   authDisableEmployeePatch,
   authEnableEmployeePatch,
@@ -56,6 +57,63 @@ test('assertCanChangeEmployeeRole blocks primary admin and self changes', () => 
       employeeUid: 'emp-1',
       callerUid: 'primary-1',
       userData: { role: 'employee' },
+    }),
+  )
+})
+
+test('assertCanManageStaffAccount blocks operator, primary admin, and self, and allows other staff', () => {
+  assert.throws(
+    () =>
+      assertCanManageStaffAccount({
+        employeeUid: 'op-1',
+        callerUid: 'admin-2',
+        userData: { role: 'admin' },
+        targetIsOperator: true,
+      }),
+    (error) => {
+      assert.equal(error.code, 'failed-precondition')
+      assert.match(error.message, /Operator/)
+      return true
+    },
+  )
+  assert.throws(
+    () =>
+      assertCanManageStaffAccount({
+        employeeUid: 'primary-1',
+        callerUid: 'admin-2',
+        userData: { isPrimaryAdmin: true, role: 'admin' },
+      }),
+    (error) => {
+      assert.equal(error.code, 'failed-precondition')
+      assert.match(error.message, /Primary salon admin/)
+      return true
+    },
+  )
+  assert.throws(
+    () =>
+      assertCanManageStaffAccount({
+        employeeUid: 'admin-2',
+        callerUid: 'admin-2',
+        userData: { role: 'admin' },
+      }),
+    (error) => {
+      assert.equal(error.code, 'failed-precondition')
+      assert.match(error.message, /own account/)
+      return true
+    },
+  )
+  assert.doesNotThrow(() =>
+    assertCanManageStaffAccount({
+      employeeUid: 'emp-1',
+      callerUid: 'admin-2',
+      userData: { role: 'employee' },
+    }),
+  )
+  assert.doesNotThrow(() =>
+    assertCanManageStaffAccount({
+      employeeUid: 'admin-3',
+      callerUid: 'admin-2',
+      userData: { role: 'admin' },
     }),
   )
 })

@@ -1,4 +1,4 @@
-﻿import { collection, doc, getDoc, getDocs, orderBy, query, where } from 'firebase/firestore'
+﻿import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore'
 import * as v from 'valibot'
 
 import { firestore } from '../firebase'
@@ -52,25 +52,25 @@ export async function fetchEmployeeByUid(employeeUid: string): Promise<EmployeeW
 /** Bookable roster for admin calendars/manual booking (aligns with backend eligibility). */
 export async function fetchActiveEmployees(): Promise<EmployeeWithId[]> {
   const salonId = getSalonId()
+  // Sort client-side instead of Firestore `orderBy('displayName')` so legacy docs
+  // without a `displayName` field (e.g. only `firstName`/`lastName`) are not dropped.
   const snap = await getDocs(
-    query(
-      collection(firestore, employeesCollectionPath(salonId)),
-      where('active', '==', true),
-      orderBy('displayName', 'asc'),
-    ),
+    query(collection(firestore, employeesCollectionPath(salonId)), where('active', '==', true)),
   )
 
   return snap.docs
     .map((docSnap) => employeeFromFirestoreDoc(docSnap.id, docSnap.data()))
     .filter((employee) => employee.active && !employee.authDisabled && !employee.removedAt)
+    .sort((a, b) => a.displayName.localeCompare(b.displayName))
 }
 
 /** Full employee list for admin UI (includes inactive and removed). */
 export async function fetchEmployees(): Promise<EmployeeWithId[]> {
   const salonId = getSalonId()
-  const snap = await getDocs(
-    query(collection(firestore, employeesCollectionPath(salonId)), orderBy('displayName', 'asc')),
-  )
+  // Avoid Firestore `orderBy('displayName')` so legacy docs missing `displayName` are included.
+  const snap = await getDocs(collection(firestore, employeesCollectionPath(salonId)))
 
-  return snap.docs.map((docSnap) => employeeFromFirestoreDoc(docSnap.id, docSnap.data()))
+  return snap.docs
+    .map((docSnap) => employeeFromFirestoreDoc(docSnap.id, docSnap.data()))
+    .sort((a, b) => a.displayName.localeCompare(b.displayName))
 }

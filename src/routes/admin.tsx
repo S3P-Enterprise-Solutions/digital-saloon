@@ -1093,7 +1093,8 @@ export const adminSettingsRoute = createRoute({
     const createEmployee = useCreateEmployeeAccount()
     const employeeManagementEnabled = isEmployeeManagementEnabled()
     const ops = useAdminOps()
-    const employees = useActiveEmployees()
+    const employees = useAdminEmployees(true)
+    const gcalEmployees = employees.data?.filter((emp) => !emp.removedAt)
     const gcalEmployeeId = settingsSearch.gcalEmployee ?? null
     const setGcalEmployeeId = (empId: string | null) => {
       void navigate({
@@ -1132,7 +1133,7 @@ export const adminSettingsRoute = createRoute({
           saveSalon.mutate(details)
         }}
         googleCalendar={{
-          employees: employees.data,
+          employees: gcalEmployees,
           selectedEmployeeId: gcalEmployeeId,
           onSelectEmployee: setGcalEmployeeId,
           status: gcalStatus.data,
@@ -1263,7 +1264,7 @@ export const adminEmployeesRoute = createRoute({
     const salon = useSalon()
     const salonTimezone = salon.data?.timezone ?? 'Europe/Vienna'
     const profile = useUserProfile(!isOperator && user ? user.uid : null)
-    const isPrimaryAdmin = !isOperator && profile.data?.isPrimaryAdmin === true
+    const canManageAccounts = isOperator || profile.data?.role === 'admin'
     const employeesQuery = useAdminEmployees(true)
     const staffOverview = useStaffOverview(true)
     const services = useAllServices(true)
@@ -1289,19 +1290,21 @@ export const adminEmployeesRoute = createRoute({
       error instanceof Error ? error.message : error ? String(error) : null
 
     const employeeIds = new Set(employeesQuery.data?.map((emp) => emp.id) ?? [])
-    const linkableAdmins =
-      staffOverview.data?.staff.filter((member) => !employeeIds.has(member.uid)) ?? []
+    const allStaff = staffOverview.data?.staff ?? []
+    const adminStaff = allStaff.filter((member) => member.role !== 'employee')
+    const linkableAdmins = allStaff.filter((member) => !employeeIds.has(member.uid))
 
     return (
       <AdminEmployeesPage
         employees={employeesQuery.data}
         isLoading={employeesQuery.isLoading}
         isError={employeesQuery.isError}
-        adminStaff={staffOverview.data?.staff ?? []}
+        adminStaff={adminStaff}
         linkableAdmins={linkableAdmins}
         services={services.data}
         servicesLoading={services.isLoading}
-        isPrimaryAdmin={isPrimaryAdmin}
+        canManageAccounts={canManageAccounts}
+        currentUserUid={user?.uid ?? null}
         selectedEmployeeId={selectedEmployeeId}
         onSelectEmployee={setSelectedEmployeeId}
         onBackClick={() => {

@@ -22,6 +22,7 @@ import {
   ListItemText,
   MenuItem,
   OutlinedInput,
+  Paper,
   Radio,
   RadioGroup,
   Select,
@@ -64,7 +65,8 @@ export type AdminEmployeesPageProps = {
   linkableAdmins: StaffMember[]
   services: ServiceWithId[] | undefined
   servicesLoading: boolean
-  isPrimaryAdmin: boolean
+  canManageAccounts: boolean
+  currentUserUid: string | null
   selectedEmployeeId: string | null
   onSelectEmployee: (employeeId: string | null) => void
   onBackClick: () => void
@@ -378,7 +380,7 @@ const LinkAdminSection: React.FunctionComponent<{
 
 type AccessDialogProps = {
   open: boolean
-  isPrimaryAdmin: boolean
+  canManageAccounts: boolean
   linkableAdmins: StaffMember[]
   createBusy: boolean
   passwordResetBusy: boolean
@@ -391,7 +393,7 @@ type AccessDialogProps = {
 
 const AccessDialog: React.FunctionComponent<AccessDialogProps> = ({
   open,
-  isPrimaryAdmin,
+  canManageAccounts,
   linkableAdmins,
   createBusy,
   passwordResetBusy,
@@ -414,7 +416,7 @@ const AccessDialog: React.FunctionComponent<AccessDialogProps> = ({
       <DialogTitle id="employee-access-dialog-title">{t('admin.employeesAccessTitle')}</DialogTitle>
       <DialogContent>
         <Stack spacing={3} sx={{ pt: 1 }}>
-          {isPrimaryAdmin ? (
+          {canManageAccounts ? (
             <CreateAccountSection
               busy={createBusy}
               resendBusy={passwordResetBusy}
@@ -422,7 +424,7 @@ const AccessDialog: React.FunctionComponent<AccessDialogProps> = ({
               onResendInvite={onSendPasswordReset}
             />
           ) : null}
-          {isPrimaryAdmin ? <Divider /> : null}
+          {canManageAccounts ? <Divider /> : null}
           <LinkAdminSection
             linkableAdmins={linkableAdmins}
             busy={linkBusy}
@@ -458,9 +460,10 @@ type EmployeeEditorProps = {
   employee: EmployeeWithId
   employeeRole: StaffAccountRole
   isEmployeePrimaryAdmin: boolean
+  isSelf: boolean
   services: ServiceWithId[] | undefined
   servicesLoading: boolean
-  isPrimaryAdmin: boolean
+  canManageAccounts: boolean
   profileBusy: boolean
   bookableBusy: boolean
   authBusy: boolean
@@ -493,9 +496,10 @@ const EmployeeEditor: React.FunctionComponent<EmployeeEditorProps> = ({
   employee,
   employeeRole,
   isEmployeePrimaryAdmin,
+  isSelf,
   services,
   servicesLoading,
-  isPrimaryAdmin,
+  canManageAccounts,
   profileBusy,
   bookableBusy,
   authBusy,
@@ -690,8 +694,9 @@ const EmployeeEditor: React.FunctionComponent<EmployeeEditorProps> = ({
             employee={employee}
             employeeRole={employeeRole}
             isEmployeePrimaryAdmin={isEmployeePrimaryAdmin}
+            isSelf={isSelf}
             removed={removed}
-            isPrimaryAdmin={isPrimaryAdmin}
+            canManageAccounts={canManageAccounts}
             profileBusy={profileBusy}
             authBusy={authBusy}
             passwordBusy={passwordBusy}
@@ -724,8 +729,9 @@ type EmployeeAccountDialogProps = {
   employee: EmployeeWithId
   employeeRole: StaffAccountRole
   isEmployeePrimaryAdmin: boolean
+  isSelf: boolean
   removed: boolean
-  isPrimaryAdmin: boolean
+  canManageAccounts: boolean
   profileBusy: boolean
   authBusy: boolean
   passwordBusy: boolean
@@ -745,8 +751,9 @@ const EmployeeAccountDialog: React.FunctionComponent<EmployeeAccountDialogProps>
   employee,
   employeeRole,
   isEmployeePrimaryAdmin,
+  isSelf,
   removed,
-  isPrimaryAdmin,
+  canManageAccounts,
   profileBusy,
   authBusy,
   passwordBusy,
@@ -769,6 +776,7 @@ const EmployeeAccountDialog: React.FunctionComponent<EmployeeAccountDialogProps>
   const [resetSent, setResetSent] = useState(false)
   const [roleError, setRoleError] = useState<string | null>(null)
   const [roleSaved, setRoleSaved] = useState(false)
+  const isProtectedAccount = isEmployeePrimaryAdmin || isSelf
 
   return (
     <Dialog
@@ -820,7 +828,7 @@ const EmployeeAccountDialog: React.FunctionComponent<EmployeeAccountDialogProps>
             </Stack>
           </Box>
 
-          {isPrimaryAdmin ? (
+          {canManageAccounts ? (
             <>
               <Divider />
               <Typography variant="body2" color="text.secondary">
@@ -830,9 +838,13 @@ const EmployeeAccountDialog: React.FunctionComponent<EmployeeAccountDialogProps>
                 select
                 label={t('admin.employeesRoleLabel')}
                 value={employeeRole}
-                disabled={isEmployeePrimaryAdmin || roleBusy || removed}
+                disabled={isProtectedAccount || roleBusy || removed}
                 helperText={
-                  isEmployeePrimaryAdmin ? t('admin.employeesRolePrimaryLocked') : undefined
+                  isEmployeePrimaryAdmin
+                    ? t('admin.employeesRolePrimaryLocked')
+                    : isSelf
+                      ? t('admin.employeesSelfAccountLocked')
+                      : undefined
                 }
                 onChange={(event) => {
                   const nextRole: StaffAccountRole =
@@ -865,7 +877,7 @@ const EmployeeAccountDialog: React.FunctionComponent<EmployeeAccountDialogProps>
                 control={
                   <Switch
                     checked={!employee.authDisabled}
-                    disabled={authBusy || removed}
+                    disabled={isProtectedAccount || authBusy || removed}
                     onChange={(_, checked) => {
                       void onSetAuthDisabled(employee.id, !checked)
                     }}
@@ -906,33 +918,35 @@ const EmployeeAccountDialog: React.FunctionComponent<EmployeeAccountDialogProps>
                   ) : null}
                 </Box>
               ) : null}
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                <TextField
-                  label={t('admin.accountPassword')}
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  size="small"
-                  fullWidth
-                  slotProps={{ htmlInput: { minLength: 8 } }}
-                />
-                <Button
-                  variant="outlined"
-                  disabled={passwordBusy || password.length < 8 || removed}
-                  onClick={() => {
-                    setPasswordError(null)
-                    void onSetPassword(employee.id, password)
-                      .then(() => setPassword(''))
-                      .catch((err: unknown) => {
-                        setPasswordError(translateEmployeeCallableError(err, t))
-                      })
-                  }}
-                >
-                  {passwordBusy ? t('admin.saving') : t('admin.employeesSetPassword')}
-                </Button>
-              </Stack>
+              {!isProtectedAccount ? (
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                  <TextField
+                    label={t('admin.accountPassword')}
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    size="small"
+                    fullWidth
+                    slotProps={{ htmlInput: { minLength: 8 } }}
+                  />
+                  <Button
+                    variant="outlined"
+                    disabled={passwordBusy || password.length < 8 || removed}
+                    onClick={() => {
+                      setPasswordError(null)
+                      void onSetPassword(employee.id, password)
+                        .then(() => setPassword(''))
+                        .catch((err: unknown) => {
+                          setPasswordError(translateEmployeeCallableError(err, t))
+                        })
+                    }}
+                  >
+                    {passwordBusy ? t('admin.saving') : t('admin.employeesSetPassword')}
+                  </Button>
+                </Stack>
+              ) : null}
               {passwordError ? <Alert severity="error">{passwordError}</Alert> : null}
-              {!removed ? (
+              {!removed && !isProtectedAccount ? (
                 <Button
                   color="error"
                   variant="outlined"
@@ -961,7 +975,8 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
   linkableAdmins,
   services,
   servicesLoading,
-  isPrimaryAdmin,
+  canManageAccounts,
+  currentUserUid,
   selectedEmployeeId,
   onSelectEmployee,
   onBackClick,
@@ -998,6 +1013,8 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
 }) => {
   const { t } = useLocale()
   const [accessDialogKey, setAccessDialogKey] = useState<number | null>(null)
+  const [quickLinkUid, setQuickLinkUid] = useState<string | null>(null)
+  const [quickLinkError, setQuickLinkError] = useState<string | null>(null)
   const selected = employees?.find((emp) => emp.id === selectedEmployeeId) ?? null
   const adminByUid = new Map(adminStaff.map((member) => [member.uid, member]))
 
@@ -1033,7 +1050,7 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
         <AccessDialog
           key={accessDialogKey}
           open
-          isPrimaryAdmin={isPrimaryAdmin}
+          canManageAccounts={canManageAccounts}
           linkableAdmins={linkableAdmins}
           createBusy={createBusy}
           passwordResetBusy={passwordResetBusy}
@@ -1043,6 +1060,94 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
           onSendPasswordReset={onSendPasswordReset}
           onLinkAdminProfile={onLinkAdminProfile}
         />
+      ) : null}
+
+      {linkableAdmins.length > 0 ? (
+        <Paper
+          variant="outlined"
+          component="section"
+          aria-labelledby="unlinked-staff-title"
+          sx={{ p: { xs: 2, sm: 2.5 } }}
+        >
+          <Typography
+            id="unlinked-staff-title"
+            component="h2"
+            sx={{ fontWeight: 600, fontSize: '1rem', mb: 0.5 }}
+          >
+            {t('admin.employeesUnlinkedTitle')}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            {t('admin.employeesUnlinkedHint')}
+          </Typography>
+          {quickLinkError ? (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {quickLinkError}
+            </Alert>
+          ) : null}
+          <Stack spacing={1.5} divider={<Divider flexItem />}>
+            {linkableAdmins.map((member) => {
+              const fallbackName =
+                member.displayName.trim() || member.email.split('@')[0]?.trim() || 'Admin'
+              return (
+                <Box
+                  key={member.uid}
+                  sx={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 1.5,
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}
+                  >
+                    <Typography sx={{ fontWeight: 600 }}>{fallbackName}</Typography>
+                    {member.email ? (
+                      <Typography variant="body2" color="text.secondary">
+                        {member.email}
+                      </Typography>
+                    ) : null}
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      label={
+                        member.role === 'employee'
+                          ? t('admin.employeesRoleEmployee')
+                          : t('admin.employeesRoleAdmin')
+                      }
+                    />
+                  </Stack>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={linkBusy || quickLinkUid !== null}
+                    onClick={() => {
+                      setQuickLinkError(null)
+                      setQuickLinkUid(member.uid)
+                      void onLinkAdminProfile({
+                        adminUid: member.uid,
+                        displayName: fallbackName,
+                      })
+                        .catch((err: unknown) => {
+                          setQuickLinkError(translateEmployeeCallableError(err, t))
+                        })
+                        .finally(() => {
+                          setQuickLinkUid(null)
+                        })
+                    }}
+                  >
+                    {quickLinkUid === member.uid
+                      ? t('admin.saving')
+                      : t('admin.employeesUnlinkedAddButton')}
+                  </Button>
+                </Box>
+              )
+            })}
+          </Stack>
+        </Paper>
       ) : null}
 
       <Box>
@@ -1117,9 +1222,10 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
                         isEmployeePrimaryAdmin={
                           adminByUid.get(selected.id)?.isPrimaryAdmin === true
                         }
+                        isSelf={selected.id === currentUserUid}
                         services={services}
                         servicesLoading={servicesLoading}
-                        isPrimaryAdmin={isPrimaryAdmin}
+                        canManageAccounts={canManageAccounts}
                         profileBusy={profileBusy}
                         bookableBusy={bookableBusy}
                         authBusy={authBusy}
