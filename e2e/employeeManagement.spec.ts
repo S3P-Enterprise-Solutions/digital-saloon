@@ -80,10 +80,10 @@ test.describe('employee management', () => {
     const createForm = dialog.locator('form').filter({
       has: page.getByRole('button', { name: 'Mitarbeiter-Konto erstellen' }),
     })
-    await createForm.getByLabel('Name').fill('Duplikat')
-    await createForm.getByLabel('E-Mail').fill(e2eEmployeeAccount.email)
-    await createForm.getByLabel('Passwort direkt festlegen').check()
-    await createForm.getByLabel('Passwort').fill('AnotherPass!2026')
+    await createForm.getByRole('textbox', { name: 'Name' }).fill('Duplikat')
+    await createForm.getByRole('textbox', { name: 'E-Mail' }).fill(e2eEmployeeAccount.email)
+    await createForm.getByRole('radio', { name: 'Passwort direkt festlegen' }).check()
+    await createForm.getByLabel('Passwort (mind. 8 Zeichen)').fill('AnotherPass!2026')
     await createForm.getByRole('button', { name: 'Mitarbeiter-Konto erstellen' }).click()
     await expect(createForm.getByRole('alert')).toBeVisible()
     await page.keyboard.press('Escape')

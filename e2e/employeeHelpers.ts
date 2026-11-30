@@ -34,10 +34,10 @@ export async function createEmployeeAccount(page: Page): Promise<void> {
   const createForm = dialog.locator('form').filter({
     has: page.getByRole('button', { name: 'Mitarbeiter-Konto erstellen' }),
   })
-  await createForm.getByLabel('Name').fill(displayName)
-  await createForm.getByLabel('E-Mail').fill(email)
-  await createForm.getByLabel('Passwort direkt festlegen').check()
-  await createForm.getByLabel('Passwort').fill(password)
+  await createForm.getByRole('textbox', { name: 'Name' }).fill(displayName)
+  await createForm.getByRole('textbox', { name: 'E-Mail' }).fill(email)
+  await createForm.getByRole('radio', { name: 'Passwort direkt festlegen' }).check()
+  await createForm.getByLabel('Passwort (mind. 8 Zeichen)').fill(password)
   await createForm.getByRole('button', { name: 'Mitarbeiter-Konto erstellen' }).click()
   await expect(createForm.getByText('Mitarbeiter-Konto wurde erstellt.')).toBeVisible()
   await page.keyboard.press('Escape')
