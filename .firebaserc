@@ -4,5 +4,25 @@
     "kimm": "kimm-hair",
     "salon1500": "salon-1500",
     "hairboutique": "hairboutique-ohg"
+  },
+  "targets": {
+    "kimm-hair": {
+      "hosting": {
+        "customer": ["kimm-hair"],
+        "admin": ["admin-kimm-hair"]
+      }
+    },
+    "salon-1500": {
+      "hosting": {
+        "customer": ["salon-1500"],
+        "admin": ["admin-salon-1500"]
+      }
+    },
+    "hairboutique-ohg": {
+      "hosting": {
+        "customer": ["hairboutique-ohg"],
+        "admin": ["admin-hairboutique-ohg"]
+      }
+    }
   }
 }

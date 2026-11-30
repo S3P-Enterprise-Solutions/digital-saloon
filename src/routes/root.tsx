@@ -5,6 +5,7 @@ import { Outlet, createRootRoute, useNavigate, useRouterState } from '@tanstack/
 import { useAuth } from '../auth/AuthProvider'
 import { AppShell, type AdminNavItem } from '../components/AppShell'
 import { PageLoadingFallback } from '../components/LoadingSkeletons'
+import { getAppMode } from './appMode'
 import { isConstrainedNetworkNow } from '../hooks/useNetworkStatus'
 import { usePageViewLogger } from '../hooks/usePageViewLogger'
 import { usePublicQueryPersistence } from '../hooks/usePublicQueryPersistence'
@@ -35,9 +36,16 @@ function activeAdminNavOf(pathname: string): AdminNavItem | null {
 
 const RootRoute: React.FunctionComponent = () => {
   usePublicQueryPersistence()
+  const appMode = getAppMode()
   const { user, isOperator } = useAuth()
-  const profile = useUserProfile(!isOperator && user ? user.uid : null)
+  const profile = useUserProfile(appMode !== 'customer' && !isOperator && user ? user.uid : null)
   const isEmployee = !isOperator && profile.data?.role === 'employee'
+  const staffEmail =
+    appMode === 'customer'
+      ? null
+      : user
+        ? (user.email ?? (isOperator ? 'Operator' : 'Admin'))
+        : null
   const { t } = useLocale()
   const navigate = useNavigate()
   const signOut = useSignOut()
@@ -55,7 +63,8 @@ const RootRoute: React.FunctionComponent = () => {
   return (
     <AppShell
       salon={salon.data ?? null}
-      email={user ? (user.email ?? (isOperator ? 'Operator' : 'Admin')) : null}
+      email={staffEmail}
+      appMode={appMode}
       activeAdminNav={activeAdminNavOf(pathname)}
       isNavigating={isNavigating}
       onBookPrefetch={handleBookPrefetch}
@@ -67,6 +76,14 @@ const RootRoute: React.FunctionComponent = () => {
             : 'contained'
       }
       onHomeClick={() => {
+        if (appMode === 'customer') {
+          void navigate({ to: '/' })
+          return
+        }
+        if (appMode === 'admin') {
+          void navigate({ to: user ? '/admin' : '/login' })
+          return
+        }
         // Staff have no use for the customer home page; their start page is the calendar.
         void navigate({ to: user ? '/admin' : '/' })
       }}
@@ -100,7 +117,7 @@ const RootRoute: React.FunctionComponent = () => {
         void navigate({ to: '/login' }).then(() => {
           signOut.mutate(undefined, {
             onSuccess: () => {
-              void navigate({ to: '/', replace: true })
+              void navigate({ to: appMode === 'admin' ? '/login' : '/', replace: true })
             },
           })
         })

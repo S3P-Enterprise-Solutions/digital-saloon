@@ -150,19 +150,19 @@ Vite only (no emulators): `pnpm dev`
 
 ## Scripts
 
-| Script                               | Purpose                                   |
-| ------------------------------------ | ----------------------------------------- |
-| `pnpm dev:local`                     | Emulators + seed + Vite                   |
-| `pnpm free:ports`                    | Kill listeners on template ports          |
-| `pnpm emulators`                     | Emulators only                            |
-| `pnpm seed`                          | Seed running emulators                    |
-| `pnpm typecheck` / `lint` / `format` | Quality                                   |
-| `pnpm test`                          | Vitest (architecture, schemas, port sync) |
-| `pnpm test:e2e`                      | Playwright against emulators + Vite       |
-| `pnpm test:e2e:install`              | Install Chromium for Playwright           |
-| `pnpm verify`                        | Unit/build gate                           |
-| `pnpm verify:e2e`                    | `verify` + Playwright                     |
-| `pnpm build` / `deploy`              | Hosting build / deploy                    |
+| Script                                                     | Purpose                                                             |
+| ---------------------------------------------------------- | ------------------------------------------------------------------- |
+| `pnpm dev:local`                                           | Emulators + seed + Vite                                             |
+| `pnpm free:ports`                                          | Kill listeners on template ports                                    |
+| `pnpm emulators`                                           | Emulators only                                                      |
+| `pnpm seed`                                                | Seed running emulators                                              |
+| `pnpm typecheck` / `lint` / `format`                       | Quality                                                             |
+| `pnpm test`                                                | Vitest (architecture, schemas, port sync)                           |
+| `pnpm test:e2e`                                            | Playwright against emulators + Vite                                 |
+| `pnpm test:e2e:install`                                    | Install Chromium for Playwright                                     |
+| `pnpm verify`                                              | Unit/build gate                                                     |
+| `pnpm verify:e2e`                                          | `verify` + Playwright                                               |
+| `pnpm build` / `build:customer` / `build:admin` / `deploy` | Combined build / customer & admin hosting builds / dual-site deploy |
 
 ### Playwright
 

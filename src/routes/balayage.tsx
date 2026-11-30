@@ -1,6 +1,7 @@
 import { lazy } from 'react'
-import { createRoute, useNavigate, type AnyRoute } from '@tanstack/react-router'
+import { createRoute, redirect, useNavigate, type AnyRoute } from '@tanstack/react-router'
 
+import { getAppMode } from './appMode'
 import type { BalayageContent } from '../features/balayage/content'
 import { customerOnly } from './customerOnly'
 
@@ -12,6 +13,11 @@ export function createBalayageRoute(parent: AnyRoute, content: BalayageContent):
   return createRoute({
     getParentRoute: () => parent,
     path: '/balayage',
+    beforeLoad: () => {
+      if (getAppMode() === 'admin') {
+        throw redirect({ to: '/admin' })
+      }
+    },
     component: customerOnly(function BalayageRoute() {
       const navigate = useNavigate()
 

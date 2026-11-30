@@ -5,6 +5,11 @@ import {
   Box,
   Button,
   Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
   IconButton,
   LinearProgress,
   ListItemIcon,
@@ -16,6 +21,7 @@ import {
 } from '@mui/material'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
+import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import EventNoteIcon from '@mui/icons-material/EventNote'
 import EditCalendarIcon from '@mui/icons-material/EditCalendar'
 
@@ -40,6 +46,10 @@ export type AdminHomePageProps = {
   onThisWeekClick: () => void
   onOpenReservationDetails: (reservationId: string) => void
   onEditReservation: (reservationId: string) => void
+  onDeleteReservation?: (reservationId: string) => Promise<void>
+  deleteBusy?: boolean
+  deleteError?: string | null
+  onClearDeleteError?: () => void
   onAddReservationClick: () => void
   onListViewClick: () => void
   employees?: EmployeeWithId[]
@@ -62,6 +72,10 @@ export const AdminHomePage: React.FunctionComponent<AdminHomePageProps> = ({
   onThisWeekClick,
   onOpenReservationDetails,
   onEditReservation,
+  onDeleteReservation,
+  deleteBusy = false,
+  deleteError = null,
+  onClearDeleteError,
   onAddReservationClick,
   onListViewClick,
   employees,
@@ -76,6 +90,11 @@ export const AdminHomePage: React.FunctionComponent<AdminHomePageProps> = ({
     reservationId: string
     anchorEl: HTMLElement
     canEdit: boolean
+    summary: string
+  } | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState<{
+    reservationId: string
+    summary: string
   } | null>(null)
   const [selectedBlockedSlotId, setSelectedBlockedSlotId] = useState<string | null>(null)
   const selectedBlockedSlot =
@@ -180,10 +199,17 @@ export const AdminHomePage: React.FunctionComponent<AdminHomePageProps> = ({
                 .flatMap((day) => day.entries)
                 .find((item) => item.reservation.id === reservationId)
               const status = entry?.reservation.status
+              const customerName = entry
+                ? `${entry.reservation.firstName} ${entry.reservation.lastName}`.trim()
+                : ''
+              const summary = entry
+                ? [customerName, entry.reservation.serviceName].filter(Boolean).join(' · ')
+                : ''
               setMenu({
                 reservationId,
                 anchorEl,
                 canEdit: status === 'PENDING' || status === 'CONFIRMED',
+                summary,
               })
             }}
             onSelectBlockedSlot={(slot) => {
@@ -237,7 +263,76 @@ export const AdminHomePage: React.FunctionComponent<AdminHomePageProps> = ({
               <ListItemText>{t('admin.reschedule')}</ListItemText>
             </MenuItem>
           ) : null}
+          {onDeleteReservation ? (
+            <MenuItem
+              onClick={() => {
+                if (!menu) return
+                const { reservationId, summary } = menu
+                setMenu(null)
+                onClearDeleteError?.()
+                setConfirmDelete({ reservationId, summary })
+              }}
+              sx={{ color: 'error.main' }}
+            >
+              <ListItemIcon sx={{ color: 'error.main' }}>
+                <DeleteOutlinedIcon fontSize="small" />
+              </ListItemIcon>
+              <ListItemText>{t('admin.deleteReservation')}</ListItemText>
+            </MenuItem>
+          ) : null}
         </Menu>
+        <Dialog
+          open={confirmDelete !== null}
+          onClose={() => {
+            if (!deleteBusy) {
+              setConfirmDelete(null)
+              onClearDeleteError?.()
+            }
+          }}
+          aria-labelledby="admin-delete-reservation-dialog-title"
+        >
+          <DialogTitle id="admin-delete-reservation-dialog-title">
+            {t('admin.deleteConfirmTitle')}
+          </DialogTitle>
+          <DialogContent>
+            <Stack spacing={1.5}>
+              {confirmDelete?.summary ? (
+                <Typography sx={{ fontWeight: 600 }}>{confirmDelete.summary}</Typography>
+              ) : null}
+              <DialogContentText>{t('admin.deleteConfirmBody')}</DialogContentText>
+              {deleteError ? <Alert severity="error">{deleteError}</Alert> : null}
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button
+              disabled={deleteBusy}
+              onClick={() => {
+                setConfirmDelete(null)
+                onClearDeleteError?.()
+              }}
+            >
+              {t('admin.dialogDismiss')}
+            </Button>
+            <Button
+              color="error"
+              variant="contained"
+              disabled={deleteBusy}
+              onClick={() => {
+                if (!confirmDelete || !onDeleteReservation) return
+                void onDeleteReservation(confirmDelete.reservationId).then(
+                  () => {
+                    setConfirmDelete(null)
+                  },
+                  () => {
+                    // Error is surfaced inside the dialog via `deleteError`.
+                  },
+                )
+              }}
+            >
+              {t('admin.deleteConfirmAction')}
+            </Button>
+          </DialogActions>
+        </Dialog>
         {planLoading && !plan ? <WeekPlannerSkeleton label={t('admin.calendarLoading')} /> : null}
       </Box>
     </Stack>

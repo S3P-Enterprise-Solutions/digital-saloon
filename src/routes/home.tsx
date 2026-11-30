@@ -1,7 +1,8 @@
-import { createRoute, useNavigate } from '@tanstack/react-router'
+import { createRoute, redirect, useNavigate } from '@tanstack/react-router'
 
 import { useAuth } from '../auth/AuthProvider'
 import { getActiveBrandModule } from '../brands/active'
+import { getAppMode } from './appMode'
 import { useActiveServices } from '../hooks/useActiveServices'
 import { useHomepageConfig } from '../hooks/useHomepageConfig'
 import { useOpeningHours } from '../hooks/useOpeningHours'
@@ -13,15 +14,21 @@ import { rootRoute } from './root'
 export const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
+  beforeLoad: () => {
+    if (getAppMode() === 'admin') {
+      throw redirect({ to: '/admin' })
+    }
+  },
   component: customerOnly(function HomeRoute() {
     const navigate = useNavigate()
+    const appMode = getAppMode()
     const { user, isOperator } = useAuth()
-    const profile = useUserProfile(!isOperator && user ? user.uid : null)
+    const profile = useUserProfile(appMode !== 'customer' && !isOperator && user ? user.uid : null)
     const salon = useSalon()
     const services = useActiveServices()
     const openingHours = useOpeningHours(true)
     const homepageConfig = useHomepageConfig()
-    const isAdmin = isOperator || profile.data?.role === 'admin'
+    const isAdmin = appMode !== 'customer' && (isOperator || profile.data?.role === 'admin')
     const HomePage = getActiveBrandModule().HomePage
 
     return (

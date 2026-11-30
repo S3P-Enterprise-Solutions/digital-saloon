@@ -26,6 +26,7 @@ import {
 import { assertSignedIn } from './authz'
 import {
   adminCancelReservation,
+  adminDeleteReservation,
   adminUpdateReservation,
   completeReservation,
   confirmReservation,
@@ -79,6 +80,7 @@ export {
   confirmReservation,
   declineReservation,
   adminCancelReservation,
+  adminDeleteReservation,
   adminUpdateReservation,
   completeReservation,
   processPendingReservations,

@@ -1,7 +1,8 @@
 import { lazy, useMemo } from 'react'
-import { createRoute, useNavigate } from '@tanstack/react-router'
+import { createRoute, redirect, useNavigate } from '@tanstack/react-router'
 import * as v from 'valibot'
 
+import { getAppMode } from './appMode'
 import { bookingFailureOf } from '../data/bookingApi'
 import { addMonths, viennaTodayYmd, weekStartMondayYmd } from '../data/bookingCalendar'
 import { optionalSearchParam } from '../data/schemas'
@@ -34,6 +35,11 @@ const bookSearchSchema = v.object({
 export const bookRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/book',
+  beforeLoad: () => {
+    if (getAppMode() === 'admin') {
+      throw redirect({ to: '/admin' })
+    }
+  },
   validateSearch: (search: Record<string, unknown>) => v.parse(bookSearchSchema, search),
   component: customerOnly(function BookWizardRoute() {
     const navigate = useNavigate()

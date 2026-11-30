@@ -612,3 +612,37 @@ export async function syncReservationToGoogleCalendar(
     })
   }
 }
+
+/**
+ * Best-effort outbound removal of a permanently deleted reservation from the assigned
+ * employee's connected Google Calendar (or salon-wide calendar if unassigned).
+ */
+export async function deleteReservationFromGoogleCalendar(
+  reservationId: string,
+  data: Record<string, unknown>,
+  db: Firestore = getFirestore(),
+  salonId: string = getSalonId(),
+  fetchFn: FetchLike = fetch,
+): Promise<void> {
+  try {
+    const existingEventId =
+      typeof data.googleCalendarEventId === 'string' && data.googleCalendarEventId.trim()
+        ? data.googleCalendarEventId.trim()
+        : null
+    if (!existingEventId) return
+
+    const empId = normalizeEmployeeId(typeof data.employeeId === 'string' ? data.employeeId : null)
+    const auth = await getValidAccessToken(db, salonId, empId, fetchFn)
+    if (!auth || !auth.integration.calendarId) return
+    if (!isWritableAccessRole(auth.integration.accessRole)) {
+      return
+    }
+    await deleteEvent(auth.accessToken, auth.integration.calendarId, existingEventId, fetchFn)
+  } catch (error) {
+    console.error('[googleCalendar] deleteReservationFromGoogleCalendar failed', {
+      reservationId,
+      salonId,
+      error: error instanceof Error ? error.message : String(error),
+    })
+  }
+}

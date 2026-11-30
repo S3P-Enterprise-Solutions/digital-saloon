@@ -1,6 +1,7 @@
 import { lazy, useState } from 'react'
-import { createRoute, useNavigate } from '@tanstack/react-router'
+import { createRoute, redirect, useNavigate } from '@tanstack/react-router'
 
+import { getAppMode } from './appMode'
 import { upcomingViennaDates } from '../data/dateFormat'
 import { useAvailableSlots } from '../hooks/useAvailableSlots'
 import {
@@ -18,6 +19,11 @@ const ManageReservationPage = lazy(() =>
 export const manageRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/manage/$token',
+  beforeLoad: () => {
+    if (getAppMode() === 'admin') {
+      throw redirect({ to: '/admin' })
+    }
+  },
   component: function ManageRoute() {
     const navigate = useNavigate()
     const { token } = manageRoute.useParams()

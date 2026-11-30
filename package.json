@@ -18,6 +18,8 @@
     "emulators": "node scripts/free-ports.mjs && firebase emulators:start --only auth,firestore,storage,functions,ui --project demo-react-firebase-template",
     "seed": "node scripts/seed-emulator.mjs",
     "build": "tsc -b && vite build",
+    "build:customer": "node scripts/build-surface.mjs customer",
+    "build:admin": "node scripts/build-surface.mjs admin",
     "preview": "vite preview --port 3100 --host 127.0.0.1",
     "typecheck": "tsc -b --pretty false",
     "lint": "eslint src --max-warnings 0",
@@ -33,7 +35,7 @@
     "test:e2e:install": "playwright install chromium",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build && pnpm test:functions",
     "verify:e2e": "pnpm verify && pnpm test:e2e && pnpm test:e2e:employee",
-    "deploy": "pnpm build && firebase deploy --only hosting",
+    "deploy": "pnpm build:customer && pnpm build:admin && firebase deploy --only hosting:customer,hosting:admin",
     "dev:hairboutique": "node scripts/start-dev.mjs --brand=hairboutique"
   },
   "dependencies": {

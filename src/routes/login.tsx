@@ -1,8 +1,9 @@
 import type * as React from 'react'
 import { lazy } from 'react'
-import { createRoute, useNavigate } from '@tanstack/react-router'
+import { createRoute, redirect, useNavigate } from '@tanstack/react-router'
 import * as v from 'valibot'
 
+import { getAppMode } from './appMode'
 import { optionalSearchParam } from '../data/schemas'
 import { fetchUserProfile } from '../data/userProfile'
 import { staffLoginDestination } from '../data/staffLoginRedirect'
@@ -42,9 +43,13 @@ const LoginRoute: React.FunctionComponent = () => {
           })
         })()
       }}
-      onHomeClick={() => {
-        void navigate({ to: '/' })
-      }}
+      onHomeClick={
+        getAppMode() === 'admin'
+          ? undefined
+          : () => {
+              void navigate({ to: '/' })
+            }
+      }
     />
   )
 }
@@ -52,6 +57,11 @@ const LoginRoute: React.FunctionComponent = () => {
 export const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
+  beforeLoad: () => {
+    if (getAppMode() === 'customer') {
+      throw redirect({ to: '/' })
+    }
+  },
   validateSearch: (search: Record<string, unknown>) => v.parse(loginSearchSchema, search),
   component: LoginRoute,
 })

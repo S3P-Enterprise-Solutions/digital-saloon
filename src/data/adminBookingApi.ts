@@ -56,6 +56,21 @@ export async function cancelReservationAdmin(reservationId: string): Promise<Pub
   }
 }
 
+export async function deleteReservationAdmin(
+  reservationId: string,
+): Promise<{ deleted: true; reservationId: string }> {
+  try {
+    const callable = httpsCallable<
+      { reservationId: string; confirmed: true },
+      { deleted: true; reservationId: string }
+    >(firebaseFunctions, 'adminDeleteReservation')
+    const result = await callable({ reservationId, confirmed: true })
+    return result.data
+  } catch (error) {
+    throw new Error(callableErrorMessage(error), { cause: error })
+  }
+}
+
 export async function completeReservationAdmin(reservationId: string): Promise<PublicReservation> {
   try {
     const callable = httpsCallable<{ reservationId: string }, { reservation: PublicReservation }>(

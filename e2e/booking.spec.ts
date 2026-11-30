@@ -66,13 +66,14 @@ test.describe('customer booking @smoke', () => {
     const spaceBelowFooter = async (): Promise<number> => {
       const footer = page.locator('footer')
       await expect(footer).toBeVisible()
-      const box = await footer.boundingBox()
-      if (!box) throw new Error('footer bounding box not available')
-      const { scrollHeight, scrollY } = await page.evaluate(() => ({
-        scrollHeight: document.documentElement.scrollHeight,
-        scrollY: window.scrollY,
-      }))
-      return scrollHeight - (box.y + box.height + scrollY)
+      // Measure footer bottom and document scrollHeight in one synchronous frame so an
+      // async slot-list mount between two CDP calls cannot inflate the computed gap.
+      return page.evaluate(() => {
+        const el = document.querySelector('footer')
+        if (!el) throw new Error('footer element not available')
+        const rect = el.getBoundingClientRect()
+        return document.documentElement.scrollHeight - (rect.bottom + window.scrollY)
+      })
     }
 
     await page.goto('/book')

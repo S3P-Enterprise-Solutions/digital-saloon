@@ -1,7 +1,8 @@
 import { lazy, useEffect } from 'react'
-import { createRoute, useNavigate } from '@tanstack/react-router'
+import { createRoute, redirect, useNavigate } from '@tanstack/react-router'
 import * as v from 'valibot'
 
+import { getAppMode } from './appMode'
 import { useSavedBookings } from '../hooks/useSavedBookings'
 import { rootRoute } from './root'
 
@@ -20,6 +21,11 @@ const confirmedSearchSchema = v.object({
 export const bookingConfirmedRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/booking/confirmed',
+  beforeLoad: () => {
+    if (getAppMode() === 'admin') {
+      throw redirect({ to: '/admin' })
+    }
+  },
   validateSearch: (search: Record<string, unknown>) => v.parse(confirmedSearchSchema, search),
   component: function BookingConfirmedRoute() {
     const navigate = useNavigate()
