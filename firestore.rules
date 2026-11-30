@@ -172,6 +172,10 @@ service cloud.firestore {
         allow read, write: if false;
       }
 
+      match /pushTokens/{tokenId} {
+        allow read, write: if false;
+      }
+
       match /employees/{employeeId} {
         allow read: if isAdmin() || (isSignedIn() && request.auth.uid == employeeId);
         allow write: if false;

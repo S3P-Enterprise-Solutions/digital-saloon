@@ -10,6 +10,7 @@ import { findReservationByManagementToken, toPublicReservationView } from './fin
 import { lockIdForStart } from './reservationWrite'
 import { syncReservationToGoogleCalendar } from '../googleCalendar/sync'
 import { recordActivityLog } from '../logging/activityLog'
+import { notifyStaffPushWithBudget } from '../notifications/sendStaffPush'
 import { loadSalonContext } from './salonContext'
 
 function requireToken(data: Record<string, unknown>): string {
@@ -100,6 +101,21 @@ export const cancelReservation = onCall({ region: functionsRegion }, async (requ
     salon,
     managementToken: token,
   })
+  await notifyStaffPushWithBudget(
+    {
+      kind: 'cancelled',
+      reservationId: doc.id,
+      firstName: String(beforeData.firstName ?? ''),
+      lastName: String(beforeData.lastName ?? ''),
+      serviceName: String(beforeData.serviceName ?? ''),
+      startAt: startAt && !Number.isNaN(startAt.getTime()) ? startAt : null,
+      employeeId: cancelEmpId,
+      employeeName: typeof beforeData.employeeName === 'string' ? beforeData.employeeName : null,
+      timeZone: salon.timeZone,
+      salonName: salon.salonName,
+    },
+    { db, salonId },
+  )
   const after = await doc.ref.get()
   return {
     reservation: toPublicReservationView({
@@ -276,6 +292,21 @@ export const rescheduleReservation = onCall({ region: functionsRegion }, async (
     salon: context,
     managementToken: token,
   })
+  await notifyStaffPushWithBudget(
+    {
+      kind: 'rescheduled',
+      reservationId: doc.id,
+      firstName: String(afterData.firstName ?? beforeData.firstName ?? ''),
+      lastName: String(afterData.lastName ?? beforeData.lastName ?? ''),
+      serviceName: String(afterData.serviceName ?? beforeData.serviceName ?? ''),
+      startAt: newStartAt,
+      employeeId: empId,
+      employeeName: typeof afterData.employeeName === 'string' ? afterData.employeeName : null,
+      timeZone: context.timeZone,
+      salonName: context.salonName,
+    },
+    { db, salonId },
+  )
   return {
     reservation: toPublicReservationView({
       id: after.id,

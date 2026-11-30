@@ -7,6 +7,7 @@ import { isObject } from '../schemas'
 import { createReservationTransactional, parseDurationOverride } from './reservationWrite'
 import { syncReservationToGoogleCalendar } from '../googleCalendar/sync'
 import { recordActivityLog } from '../logging/activityLog'
+import { notifyStaffPushWithBudget } from '../notifications/sendStaffPush'
 import { sendBookingConfirmationEmail } from './sendBookingEmail'
 
 function requireString(value: unknown, field: string): string {
@@ -152,6 +153,18 @@ export const createReservation = onCall({ region: functionsRegion }, async (requ
         serviceCount: serviceIds.length,
         startAt: effectiveStartAtIso,
       },
+    })
+    await notifyStaffPushWithBudget({
+      kind: result.status === 'PENDING' ? 'request' : 'created',
+      reservationId: result.reservationId,
+      firstName,
+      lastName,
+      serviceName: result.serviceName ?? '',
+      startAt: effectiveStartAt,
+      employeeId: result.employeeId ?? null,
+      employeeName: result.employeeName ?? null,
+      timeZone: result.timeZone ?? 'Europe/Vienna',
+      salonName: result.salonName,
     })
   }
 
