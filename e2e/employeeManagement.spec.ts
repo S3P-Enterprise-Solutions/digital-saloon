@@ -80,10 +80,10 @@ test.describe('employee management', () => {
     const createForm = dialog.locator('form').filter({
       has: page.getByRole('button', { name: 'Mitarbeiter-Konto erstellen' }),
     })
-    await createForm.getByLabel('Vorname').fill('Dup')
-    await createForm.getByLabel('Nachname').fill('likat')
-    await createForm.getByLabel('E-Mail').fill(e2eEmployeeAccount.email)
-    await createForm.getByLabel('Passwort').fill('AnotherPass!2026')
+    await createForm.getByRole('textbox', { name: 'Name' }).fill('Duplikat')
+    await createForm.getByRole('textbox', { name: 'E-Mail' }).fill(e2eEmployeeAccount.email)
+    await createForm.getByRole('radio', { name: 'Passwort direkt festlegen' }).check()
+    await createForm.getByLabel('Passwort (mind. 8 Zeichen)').fill('AnotherPass!2026')
     await createForm.getByRole('button', { name: 'Mitarbeiter-Konto erstellen' }).click()
     await expect(createForm.getByRole('alert')).toBeVisible()
     await page.keyboard.press('Escape')
@@ -120,8 +120,7 @@ test.describe('employee management', () => {
     const nameForm = dialog.locator('form').filter({
       has: page.getByRole('button', { name: 'Speichern' }),
     })
-    await nameForm.getByLabel('Vorname').fill('E2E')
-    await nameForm.getByLabel('Nachname').fill('Renamed')
+    await nameForm.getByLabel('Name').fill('E2E Renamed')
     await nameForm.getByRole('button', { name: 'Speichern' }).click()
     await page.keyboard.press('Escape')
 
@@ -135,7 +134,7 @@ test.describe('employee management', () => {
     const restoreForm = restore.locator('form').filter({
       has: page.getByRole('button', { name: 'Speichern' }),
     })
-    await restoreForm.getByLabel('Nachname').fill(e2eEmployeeAccount.lastName)
+    await restoreForm.getByLabel('Name').fill(e2eEmployeeAccount.displayName)
     await restoreForm.getByRole('button', { name: 'Speichern' }).click()
     await page.keyboard.press('Escape')
     await expect(

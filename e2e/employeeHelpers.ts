@@ -11,8 +11,6 @@ import { demoAccount, signInAsDemo, signOutAsDemo } from './helpers'
 export const e2eEmployeeAccount = {
   email: 'e2e.stylist@salonflow.local',
   password: 'EmployeeE2e!2026',
-  firstName: 'E2E',
-  lastName: 'Stylist',
   displayName: 'E2E Stylist',
 } as const
 
@@ -30,16 +28,16 @@ export async function openAccessDialog(page: Page): Promise<void> {
 }
 
 export async function createEmployeeAccount(page: Page): Promise<void> {
-  const { email, password, firstName, lastName } = e2eEmployeeAccount
+  const { email, password, displayName } = e2eEmployeeAccount
   await openAccessDialog(page)
   const dialog = page.getByRole('dialog', { name: 'Zugang verwalten' })
   const createForm = dialog.locator('form').filter({
     has: page.getByRole('button', { name: 'Mitarbeiter-Konto erstellen' }),
   })
-  await createForm.getByLabel('Vorname').fill(firstName)
-  await createForm.getByLabel('Nachname').fill(lastName)
-  await createForm.getByLabel('E-Mail').fill(email)
-  await createForm.getByLabel('Passwort').fill(password)
+  await createForm.getByRole('textbox', { name: 'Name' }).fill(displayName)
+  await createForm.getByRole('textbox', { name: 'E-Mail' }).fill(email)
+  await createForm.getByRole('radio', { name: 'Passwort direkt festlegen' }).check()
+  await createForm.getByLabel('Passwort (mind. 8 Zeichen)').fill(password)
   await createForm.getByRole('button', { name: 'Mitarbeiter-Konto erstellen' }).click()
   await expect(createForm.getByText('Mitarbeiter-Konto wurde erstellt.')).toBeVisible()
   await page.keyboard.press('Escape')

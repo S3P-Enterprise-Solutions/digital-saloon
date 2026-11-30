@@ -36,9 +36,7 @@ describe('schemas', () => {
 
   it('accepts a valid employee document', () => {
     const employee = v.parse(employeeSchema, {
-      firstName: 'Anna',
-      lastName: 'Muster',
-      displayName: 'Anna Muster',
+      displayName: 'Anna',
       email: 'anna@salon.local',
       active: true,
       authDisabled: false,
@@ -47,6 +45,7 @@ describe('schemas', () => {
       updatedAt: '2026-01-02T00:00:00.000Z',
     })
 
+    expect(employee.displayName).toBe('Anna')
     expect(employee.active).toBe(true)
     expect(employee.authDisabled).toBe(false)
     expect(employee.serviceIds).toEqual(['svc-haircut'])
@@ -54,9 +53,7 @@ describe('schemas', () => {
 
   it('rejects employee document missing bookability and auth fields', () => {
     const base = {
-      firstName: 'Anna',
-      lastName: 'Muster',
-      displayName: 'Anna Muster',
+      displayName: 'Anna',
       email: 'anna@salon.local',
       serviceIds: ['svc-haircut'],
       createdAt: '2026-01-01T00:00:00.000Z',

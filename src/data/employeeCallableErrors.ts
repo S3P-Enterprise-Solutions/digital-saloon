@@ -1,12 +1,12 @@
 /** Stable failure keys for employee admin callables → i18n. */
 
 export type EmployeeCallableFailure =
-  | 'firstNameInvalid'
-  | 'lastNameInvalid'
+  | 'displayNameInvalid'
   | 'emailInvalid'
   | 'passwordTooShort'
   | 'alreadyExists'
   | 'notFound'
+  | 'tooManyRequests'
   | 'featureDisabled'
   | 'authDisabledBookable'
   | 'mustBeAdmin'
@@ -36,6 +36,15 @@ export function employeeCallableFailureOf(error: unknown): EmployeeCallableFailu
       : ''
   const message = normalizeCallableErrorMessage(rawErrorMessage(error)).toLowerCase()
 
+  if (code === 'auth/too-many-requests') {
+    return 'tooManyRequests'
+  }
+  if (code === 'auth/invalid-email') {
+    return 'emailInvalid'
+  }
+  if (code === 'auth/user-not-found') {
+    return 'notFound'
+  }
   if (code === 'functions/already-exists' || message.includes('already exists')) {
     return 'alreadyExists'
   }
@@ -57,11 +66,8 @@ export function employeeCallableFailureOf(error: unknown): EmployeeCallableFailu
   if (message.includes('valid email') || message.includes('email is required')) {
     return 'emailInvalid'
   }
-  if (message.includes('firstname') || message.includes('first name')) {
-    return 'firstNameInvalid'
-  }
-  if (message.includes('lastname') || message.includes('last name')) {
-    return 'lastNameInvalid'
+  if (message.includes('displayname') || message.includes('display name')) {
+    return 'displayNameInvalid'
   }
   return 'failed'
 }

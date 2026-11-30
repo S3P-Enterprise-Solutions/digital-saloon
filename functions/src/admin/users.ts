@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
@@ -16,40 +17,43 @@ export function assertEmployeeManagementFeatureEnabled(): void {
   }
 }
 
+export type EmployeeAccountMode = 'invite' | 'password'
+
 export function validateEmployeeAccountInput(data: unknown): {
   email: string
-  password: string
-  firstName: string
-  lastName: string
   displayName: string
+  mode: EmployeeAccountMode
+  password?: string
 } {
   if (!isObject(data)) {
     throw new HttpsError('invalid-argument', 'Invalid payload.')
   }
   const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : ''
-  const password = typeof data.password === 'string' ? data.password : ''
-  const firstName = typeof data.firstName === 'string' ? data.firstName.trim() : ''
-  const lastName = typeof data.lastName === 'string' ? data.lastName.trim() : ''
+  const displayName = typeof data.displayName === 'string' ? data.displayName.trim() : ''
+  const rawMode = data.mode
+
+  if (rawMode !== undefined && rawMode !== 'invite' && rawMode !== 'password') {
+    throw new HttpsError('invalid-argument', 'mode must be invite or password.')
+  }
+  const mode: EmployeeAccountMode = rawMode ?? 'password'
 
   if (!email || !email.includes('@')) {
     throw new HttpsError('invalid-argument', 'Valid email is required.')
   }
+  if (!displayName || displayName.length > 80) {
+    throw new HttpsError('invalid-argument', 'Display name is required (max 80 characters).')
+  }
+
+  if (mode === 'invite') {
+    return { email, displayName, mode }
+  }
+
+  const password = typeof data.password === 'string' ? data.password : ''
   if (password.length < 8) {
     throw new HttpsError('invalid-argument', 'Password must be at least 8 characters.')
   }
-  if (!firstName || firstName.length > 80) {
-    throw new HttpsError('invalid-argument', 'First name is required (max 80 characters).')
-  }
-  if (!lastName || lastName.length > 80) {
-    throw new HttpsError('invalid-argument', 'Last name is required (max 80 characters).')
-  }
 
-  const displayName = `${firstName} ${lastName}`.trim()
-  if (displayName.length > 80) {
-    throw new HttpsError('invalid-argument', 'Display name is too long (max 80 characters).')
-  }
-
-  return { email, password, firstName, lastName, displayName }
+  return { email, displayName, mode, password }
 }
 
 export function buildEmployeeUserDocument(input: {
@@ -72,13 +76,9 @@ export function buildEmployeeUserDocument(input: {
 
 export function buildEmployeeSalonDocument(input: {
   email: string
-  firstName: string
-  lastName: string
   displayName: string
   createdAt: string
 }): {
-  firstName: string
-  lastName: string
   displayName: string
   email: string
   active: true
@@ -88,8 +88,6 @@ export function buildEmployeeSalonDocument(input: {
   updatedAt: string
 } {
   return {
-    firstName: input.firstName,
-    lastName: input.lastName,
     displayName: input.displayName,
     email: input.email,
     active: true,
@@ -234,16 +232,19 @@ export const createFirstSalonAdmin = onCall({ region: functionsRegion }, async (
 export const createEmployeeAccount = onCall({ region: functionsRegion }, async (request) => {
   await assertPrimaryAdmin(request)
   assertEmployeeManagementFeatureEnabled()
-  const { email, password, firstName, lastName, displayName } = validateEmployeeAccountInput(
-    request.data,
-  )
+  const { email, displayName, mode, password } = validateEmployeeAccountInput(request.data)
   const db = getFirestore()
+  // Invite mode uses an unknown random initial password so the email/password provider is active;
+  // Firebase Admin SDK cannot send emails directly, so the client triggers Firebase Auth's built-in
+  // `sendPasswordResetEmail` right after this callable succeeds.
+  const effectivePassword =
+    mode === 'invite' ? randomBytes(32).toString('base64url') : (password ?? '')
 
   let uid: string
   try {
     const userRecord = await getAuth().createUser({
       email,
-      password,
+      password: effectivePassword,
       displayName,
     })
     uid = userRecord.uid
@@ -256,8 +257,6 @@ export const createEmployeeAccount = onCall({ region: functionsRegion }, async (
   const userDoc = buildEmployeeUserDocument({ email, displayName, createdAt })
   const employeeDoc = buildEmployeeSalonDocument({
     email,
-    firstName,
-    lastName,
     displayName,
     createdAt,
   })
@@ -281,12 +280,12 @@ export const createEmployeeAccount = onCall({ region: functionsRegion }, async (
     request,
     action: 'admin_staff_created',
     source: 'server',
-    path: '/admin/settings',
-    details: { targetRole: 'employee', targetEmail: email },
+    path: '/admin/employees',
+    details: { targetRole: 'employee', targetEmail: email, mode },
     db,
   })
 
-  return { uid, email, displayName, firstName, lastName, role: 'employee' as const, createdAt }
+  return { uid, email, displayName, role: 'employee' as const, createdAt }
 })
 
 export type ManagedUserAccount = {

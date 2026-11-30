@@ -10,6 +10,7 @@ import {
   createEmployeeAccount,
   createFirstSalonAdmin,
   fetchStaffOverview,
+  type CreateEmployeeAccountResult,
   type EmployeeAccountInput,
   type NewAccountInput,
   type StaffMember,
@@ -37,7 +38,7 @@ export function useCreateFirstSalonAdmin(): UseMutationResult<StaffMember, Error
 }
 
 export function useCreateEmployeeAccount(): UseMutationResult<
-  StaffMember,
+  CreateEmployeeAccountResult,
   Error,
   EmployeeAccountInput
 > {

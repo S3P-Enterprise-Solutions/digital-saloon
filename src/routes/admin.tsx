@@ -34,6 +34,7 @@ import { useCreateEmployeeProfileForAdmin } from '../hooks/useCreateEmployeeProf
 import { useSetEmployeeAuthDisabled } from '../hooks/useSetEmployeeAuthDisabled'
 import { useSetEmployeeBookable } from '../hooks/useSetEmployeeBookable'
 import { useSetEmployeePassword } from '../hooks/useSetEmployeePassword'
+import { useSendEmployeePasswordReset } from '../hooks/useSendEmployeePasswordReset'
 import { useDeleteEmployeeDayException } from '../hooks/useDeleteEmployeeDayException'
 import { useSaveEmployeeDayException } from '../hooks/useSaveEmployeeDayException'
 import { useEmployeeDayExceptions } from '../hooks/useEmployeeDayExceptions'
@@ -1233,6 +1234,7 @@ export const adminEmployeesRoute = createRoute({
     const setBookable = useSetEmployeeBookable()
     const setAuthDisabled = useSetEmployeeAuthDisabled()
     const setPassword = useSetEmployeePassword()
+    const sendPasswordReset = useSendEmployeePasswordReset()
     const softRemove = useSoftRemoveEmployee()
     const saveWeeklyWorkingHours = useSaveEmployeeWeeklyWorkingHours()
     const saveDayException = useSaveEmployeeDayException()
@@ -1264,9 +1266,7 @@ export const adminEmployeesRoute = createRoute({
         onBackClick={() => {
           void navigate({ to: '/admin/settings' })
         }}
-        onCreateEmployeeAccount={async (input) => {
-          await createAccount.mutateAsync(input)
-        }}
+        onCreateEmployeeAccount={async (input) => createAccount.mutateAsync(input)}
         onLinkAdminProfile={async (input) => {
           await linkProfile.mutateAsync(input)
         }}
@@ -1281,6 +1281,9 @@ export const adminEmployeesRoute = createRoute({
         }}
         onSetPassword={async (employeeUid, password) => {
           await setPassword.mutateAsync({ employeeUid, password })
+        }}
+        onSendPasswordReset={async (email) => {
+          await sendPasswordReset.mutateAsync(email)
         }}
         onSoftRemove={async (employeeUid) => {
           await softRemove.mutateAsync({ employeeUid })
@@ -1314,6 +1317,7 @@ export const adminEmployeesRoute = createRoute({
         linkBusy={linkProfile.isPending}
         removeBusy={softRemove.isPending}
         passwordBusy={setPassword.isPending}
+        passwordResetBusy={sendPasswordReset.isPending}
         dayExceptionBusy={saveDayException.isPending || deleteDayException.isPending}
       />
     )

@@ -146,9 +146,7 @@ export const createEmployeeProfileForAdmin = onCall(
       throw new HttpsError('invalid-argument', 'Invalid payload.')
     }
     const adminUid = requireUid(request.data.adminUid, 'adminUid')
-    const firstName = requireString(request.data.firstName, 'firstName')
-    const lastName = requireString(request.data.lastName, 'lastName')
-    const displayName = `${firstName} ${lastName}`.trim()
+    const displayName = requireString(request.data.displayName, 'displayName')
 
     const db = getFirestore()
     const userSnap = await db.collection('users').doc(adminUid).get()
@@ -176,8 +174,6 @@ export const createEmployeeProfileForAdmin = onCall(
 
     const createdAt = nowIso()
     await empRef.set({
-      firstName,
-      lastName,
       displayName,
       email,
       active: !authDisabled,
@@ -200,20 +196,8 @@ export const updateEmployeeProfile = onCall({ region: functionsRegion }, async (
   const employeeUid = requireUid(request.data.employeeUid)
   const updates: Record<string, unknown> = { updatedAt: nowIso() }
 
-  if (request.data.firstName !== undefined) {
-    updates.firstName = requireString(request.data.firstName, 'firstName')
-  }
-  if (request.data.lastName !== undefined) {
-    updates.lastName = requireString(request.data.lastName, 'lastName')
-  }
-  if (request.data.firstName !== undefined || request.data.lastName !== undefined) {
-    const snap = await employeesCol().doc(employeeUid).get()
-    const current = snap.data() ?? {}
-    const firstName =
-      typeof updates.firstName === 'string' ? updates.firstName : String(current.firstName ?? '')
-    const lastName =
-      typeof updates.lastName === 'string' ? updates.lastName : String(current.lastName ?? '')
-    updates.displayName = `${firstName} ${lastName}`.trim()
+  if (request.data.displayName !== undefined) {
+    updates.displayName = requireString(request.data.displayName, 'displayName')
   }
   if (request.data.photoUrl !== undefined) {
     if (request.data.photoUrl !== null && typeof request.data.photoUrl !== 'string') {
@@ -240,6 +224,17 @@ export const updateEmployeeProfile = onCall({ region: functionsRegion }, async (
     throw new HttpsError('not-found', 'Employee not found.')
   }
   await empRef.update(updates)
+
+  const nextDisplayName = typeof updates.displayName === 'string' ? updates.displayName : undefined
+  if (nextDisplayName !== undefined && nextDisplayName !== existing.data()?.displayName) {
+    const userRef = getFirestore().collection('users').doc(employeeUid)
+    const userSnap = await userRef.get()
+    if (userSnap.exists) {
+      await userRef.update({ displayName: nextDisplayName })
+    }
+    await getAuth().updateUser(employeeUid, { displayName: nextDisplayName })
+  }
+
   return { ok: true as const }
 })
 

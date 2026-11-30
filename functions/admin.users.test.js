@@ -52,24 +52,49 @@ test('assertEmployeeManagementFeatureEnabled allows when flag is on', () => {
   })
 })
 
-test('validateEmployeeAccountInput builds displayName from first and last name', () => {
+test('validateEmployeeAccountInput validates password mode with displayName', () => {
   const input = validateEmployeeAccountInput({
     email: 'stylist@example.com',
     password: 'password1',
-    firstName: 'Jane',
-    lastName: 'Doe',
+    displayName: 'Jane',
+    mode: 'password',
   })
-  assert.equal(input.displayName, 'Jane Doe')
+  assert.equal(input.displayName, 'Jane')
   assert.equal(input.email, 'stylist@example.com')
+  assert.equal(input.mode, 'password')
+  assert.equal(input.password, 'password1')
 })
 
-test('validateEmployeeAccountInput rejects displayName-only payload', () => {
+test('validateEmployeeAccountInput allows invite mode without password', () => {
+  const input = validateEmployeeAccountInput({
+    email: 'Invite@Example.com',
+    displayName: 'Eleonora',
+    mode: 'invite',
+  })
+  assert.equal(input.displayName, 'Eleonora')
+  assert.equal(input.email, 'invite@example.com')
+  assert.equal(input.mode, 'invite')
+  assert.equal(input.password, undefined)
+})
+
+test('validateEmployeeAccountInput rejects missing displayName or invalid mode', () => {
   assert.throws(
     () =>
       validateEmployeeAccountInput({
         email: 'x@y.com',
         password: 'password1',
-        displayName: 'Only Display',
+      }),
+    (error) => {
+      assert.equal(error.code, 'invalid-argument')
+      return true
+    },
+  )
+  assert.throws(
+    () =>
+      validateEmployeeAccountInput({
+        email: 'x@y.com',
+        displayName: 'Eleonora',
+        mode: 'magic',
       }),
     (error) => {
       assert.equal(error.code, 'invalid-argument')
@@ -99,11 +124,10 @@ test('buildEmployeeSalonDocument includes bookability and auth mirror defaults',
   const createdAt = '2026-11-24T12:00:00.000Z'
   const doc = buildEmployeeSalonDocument({
     email: 'stylist@example.com',
-    firstName: 'Jane',
-    lastName: 'Doe',
-    displayName: 'Jane Doe',
+    displayName: 'Jane',
     createdAt,
   })
+  assert.equal(doc.displayName, 'Jane')
   assert.equal(doc.active, true)
   assert.equal(doc.authDisabled, false)
   assert.deepEqual(doc.serviceIds, [])
