@@ -162,6 +162,7 @@ export function dedupePushTargets(targets: readonly StaffPushTarget[]): StaffPus
  * Returns null when `PUBLIC_APP_URL` is unset or non-HTTPS; the service worker still
  * resolves relative `data.link` against `self.location.origin` on notification click.
  */
+/** Keep in sync with `defaultFaviconByBrand` / `defaultSalonIdByBrand` in `src/brands/brandKey.ts`. */
 const NOTIFICATION_ICON_BY_SALON_ID: Record<string, string> = {
   salon1500: '/favicon-salon1500.svg',
   hairboutique: '/favicon-hairboutique.svg',

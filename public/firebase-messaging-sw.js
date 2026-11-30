@@ -4,6 +4,10 @@
  * Handles background OS notifications, foreground client forwarding, and click deep-links.
  */
 
+function isSafeIconPath(value) {
+  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//')
+}
+
 self.addEventListener('push', (event) => {
   if (!event.data) return
 
@@ -23,11 +27,9 @@ self.addEventListener('push', (event) => {
   const link = data.link || fcmOptions.link || '/admin'
   const swIcon = new URL(self.location.href).searchParams.get('icon')
   const icon =
-    (typeof data.icon === 'string' && data.icon.startsWith('/') ? data.icon : null) ||
-    (typeof notification.icon === 'string' && notification.icon.startsWith('/')
-      ? notification.icon
-      : null) ||
-    (swIcon && swIcon.startsWith('/') ? swIcon : null) ||
+    (isSafeIconPath(data.icon) ? data.icon : null) ||
+    (isSafeIconPath(notification.icon) ? notification.icon : null) ||
+    (isSafeIconPath(swIcon) ? swIcon : null) ||
     '/favicon.svg'
 
   event.waitUntil(

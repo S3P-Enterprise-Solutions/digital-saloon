@@ -90,10 +90,23 @@ function toValidIsoOrNull(value: unknown): string | null {
   return Number.isNaN(new Date(trimmed).getTime()) ? null : trimmed
 }
 
-function historySortTime(startAt: string | null): number {
-  if (!startAt) return 0
-  const time = new Date(startAt).getTime()
-  return Number.isNaN(time) ? 0 : time
+function toTimestampMs(value: unknown): number {
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (!trimmed) return 0
+    const time = new Date(trimmed).getTime()
+    return Number.isNaN(time) ? 0 : time
+  }
+  if (
+    value !== null &&
+    typeof value === 'object' &&
+    'toMillis' in value &&
+    typeof (value as { toMillis?: unknown }).toMillis === 'function'
+  ) {
+    const ms = (value as { toMillis: () => number }).toMillis()
+    return Number.isFinite(ms) ? ms : 0
+  }
+  return 0
 }
 
 function minutesBetween(startAt: string | null, endAt: string | null): number {
@@ -176,7 +189,7 @@ async function loadCustomerHistory(
   ])
 
   const seenResIds = new Set<string>()
-  const history: CustomerHistoryItem[] = []
+  const historyEntries: Array<{ sortTime: number; item: CustomerHistoryItem }> = []
 
   for (const snap of resSnaps) {
     for (const doc of snap.docs) {
@@ -207,24 +220,27 @@ async function loadCustomerHistory(
         : typeof data.serviceId === 'string' && data.serviceId.trim().length > 0
           ? [data.serviceId.trim()]
           : []
-      history.push({
-        kind: 'reservation',
-        id: `res:${doc.id}`,
-        reservationId: doc.id,
-        startAt,
-        endAt,
-        durationMinutes:
-          typeof data.durationMinutes === 'number'
-            ? data.durationMinutes
-            : minutesBetween(startAt, endAt),
-        serviceIds,
-        serviceName: String(data.serviceName ?? ''),
-        status: String(data.status ?? ''),
-        employeeName: typeof data.employeeName === 'string' ? data.employeeName : null,
-        phone: typeof data.phone === 'string' && data.phone.trim() ? data.phone.trim() : null,
-        email: typeof data.email === 'string' && data.email.trim() ? data.email.trim() : null,
-        notes: typeof data.notes === 'string' ? data.notes : null,
-        internalNote: typeof data.internalNote === 'string' ? data.internalNote : null,
+      historyEntries.push({
+        sortTime: startAt ? toTimestampMs(startAt) : toTimestampMs(data.createdAt),
+        item: {
+          kind: 'reservation',
+          id: `res:${doc.id}`,
+          reservationId: doc.id,
+          startAt,
+          endAt,
+          durationMinutes:
+            typeof data.durationMinutes === 'number'
+              ? data.durationMinutes
+              : minutesBetween(startAt, endAt),
+          serviceIds,
+          serviceName: String(data.serviceName ?? ''),
+          status: String(data.status ?? ''),
+          employeeName: typeof data.employeeName === 'string' ? data.employeeName : null,
+          phone: typeof data.phone === 'string' && data.phone.trim() ? data.phone.trim() : null,
+          email: typeof data.email === 'string' && data.email.trim() ? data.email.trim() : null,
+          notes: typeof data.notes === 'string' ? data.notes : null,
+          internalNote: typeof data.internalNote === 'string' ? data.internalNote : null,
+        },
       })
     }
   }
@@ -244,21 +260,24 @@ async function loadCustomerHistory(
       const startAt = toValidIsoOrNull(data.startAt)
       const endAt = toValidIsoOrNull(data.endAt)
       if (!startAt || !endAt) continue
-      history.push({
-        kind: 'googleCalendar',
-        id: `gcal:${doc.id}`,
-        startAt,
-        endAt,
-        durationMinutes: minutesBetween(startAt, endAt),
-        title,
-        description: typeof data.description === 'string' ? data.description : null,
-        employeeId: typeof data.employeeId === 'string' ? data.employeeId : null,
+      historyEntries.push({
+        sortTime: toTimestampMs(startAt),
+        item: {
+          kind: 'googleCalendar',
+          id: `gcal:${doc.id}`,
+          startAt,
+          endAt,
+          durationMinutes: minutesBetween(startAt, endAt),
+          title,
+          description: typeof data.description === 'string' ? data.description : null,
+          employeeId: typeof data.employeeId === 'string' ? data.employeeId : null,
+        },
       })
     }
   }
 
-  history.sort((a, b) => historySortTime(b.startAt) - historySortTime(a.startAt))
-  return history.slice(0, MAX_HISTORY_ITEMS)
+  historyEntries.sort((a, b) => b.sortTime - a.sortTime)
+  return historyEntries.slice(0, MAX_HISTORY_ITEMS).map((entry) => entry.item)
 }
 
 export const getCustomerDetail = onCall({ region: functionsRegion }, async (request) => {

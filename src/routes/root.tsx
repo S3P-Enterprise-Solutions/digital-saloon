@@ -72,7 +72,7 @@ const RootRoute: React.FunctionComponent = () => {
       email={staffEmail}
       appMode={appMode}
       activeAdminNav={activeAdminNavOf(pathname)}
-      pendingCount={pendingReservations.pending?.length ?? 0}
+      pendingCount={pendingReservations.pending?.length}
       isNavigating={isNavigating}
       onBookPrefetch={handleBookPrefetch}
       contentWidth={
