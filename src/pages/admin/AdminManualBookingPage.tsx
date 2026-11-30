@@ -314,6 +314,84 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
     if (nextEmail !== email.trim()) setEmail(nextEmail)
   }
 
+  const durationOverrideControls =
+    onDurationOverrideChange && selectedServiceIds.length > 0 ? (
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+        <Button
+          size="small"
+          variant="outlined"
+          disabled={effectiveDurationMinutes <= MIN_MANUAL_DURATION_MINUTES}
+          onClick={() => {
+            setStartAt(null)
+            setDurationDraft(null)
+            onDurationOverrideChange(
+              Math.max(MIN_MANUAL_DURATION_MINUTES, effectiveDurationMinutes - 15),
+            )
+          }}
+        >
+          -15 min
+        </Button>
+        <TextField
+          label={t('admin.durationOverrideLabel')}
+          type="text"
+          size="small"
+          value={durationInputValue}
+          error={durationDraftOutOfRange}
+          onChange={(event) => {
+            const raw = event.target.value
+            if (!/^\d*$/.test(raw)) return
+            setDurationDraft(raw)
+            const parsed = parseDurationMinutes(raw)
+            if (parsed !== null) {
+              setStartAt(null)
+              onDurationOverrideChange(parsed === totalDurationMinutes ? null : parsed)
+            }
+          }}
+          onBlur={() => {
+            if (durationDraft === null) return
+            const clamped = clampDurationMinutes(durationDraft)
+            if (clamped !== null) {
+              if (clamped !== effectiveDurationMinutes) {
+                setStartAt(null)
+              }
+              onDurationOverrideChange(clamped === totalDurationMinutes ? null : clamped)
+            }
+            setDurationDraft(null)
+          }}
+          slotProps={{ htmlInput: { inputMode: 'numeric', pattern: '[0-9]*' } }}
+          sx={{ width: 170 }}
+        />
+        <Button
+          size="small"
+          variant="outlined"
+          disabled={effectiveDurationMinutes >= MAX_MANUAL_DURATION_MINUTES}
+          onClick={() => {
+            setStartAt(null)
+            setDurationDraft(null)
+            onDurationOverrideChange(
+              Math.min(MAX_MANUAL_DURATION_MINUTES, effectiveDurationMinutes + 15),
+            )
+          }}
+        >
+          +15 min
+        </Button>
+        {durationMinutesOverride !== null && durationMinutesOverride !== totalDurationMinutes ? (
+          <Button
+            size="small"
+            onClick={() => {
+              setStartAt(null)
+              setDurationDraft(null)
+              onDurationOverrideChange(null)
+            }}
+          >
+            {t('admin.durationOverrideReset', {
+              duration: formatBookedTime(totalDurationMinutes),
+            })}
+          </Button>
+        ) : null}
+      </Stack>
+    ) : null
+
   return (
     <Stack spacing={3} sx={{ pb: isTwoStepCreate && step === 1 ? 10 : 0 }}>
       <Paper sx={{ p: 3 }}>
@@ -354,31 +432,34 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
 
       {isTwoStepCreate && step === 2 ? (
         <Paper sx={{ p: 2 }}>
-          <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            spacing={1.5}
-            sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}
-          >
-            <Box>
-              <Typography sx={{ fontWeight: 600 }}>{selectedServiceNames.join(' + ')}</Typography>
-              <Typography variant="body2" color="text.secondary">
-                {t('admin.totalDurationFormatted', {
-                  duration: formatBookedTime(effectiveDurationMinutes),
-                })}
-              </Typography>
-            </Box>
-            {onBackToServices ? (
-              <Button
-                variant="outlined"
-                size="small"
-                onClick={() => {
-                  setStartAt(null)
-                  onBackToServices()
-                }}
-              >
-                {t('book.backToServices')}
-              </Button>
-            ) : null}
+          <Stack spacing={1.5}>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={1.5}
+              sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}
+            >
+              <Box>
+                <Typography sx={{ fontWeight: 600 }}>{selectedServiceNames.join(' + ')}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {t('admin.totalDurationFormatted', {
+                    duration: formatBookedTime(effectiveDurationMinutes),
+                  })}
+                </Typography>
+              </Box>
+              {onBackToServices ? (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={() => {
+                    setStartAt(null)
+                    onBackToServices()
+                  }}
+                >
+                  {t('book.backToServices')}
+                </Button>
+              ) : null}
+            </Stack>
+            {durationOverrideControls}
           </Stack>
         </Paper>
       ) : null}
@@ -530,91 +611,7 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
                       duration: formatBookedTime(effectiveDurationMinutes),
                     })}
                   </Typography>
-                  {onDurationOverrideChange ? (
-                    <Stack
-                      direction="row"
-                      spacing={1}
-                      sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}
-                    >
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        disabled={effectiveDurationMinutes <= MIN_MANUAL_DURATION_MINUTES}
-                        onClick={() => {
-                          setStartAt(null)
-                          setDurationDraft(null)
-                          onDurationOverrideChange(
-                            Math.max(MIN_MANUAL_DURATION_MINUTES, effectiveDurationMinutes - 15),
-                          )
-                        }}
-                      >
-                        -15 min
-                      </Button>
-                      <TextField
-                        label={t('admin.durationOverrideLabel')}
-                        type="text"
-                        size="small"
-                        value={durationInputValue}
-                        error={durationDraftOutOfRange}
-                        onChange={(event) => {
-                          const raw = event.target.value
-                          if (!/^\d*$/.test(raw)) return
-                          setDurationDraft(raw)
-                          const parsed = parseDurationMinutes(raw)
-                          if (parsed !== null) {
-                            setStartAt(null)
-                            onDurationOverrideChange(
-                              parsed === totalDurationMinutes ? null : parsed,
-                            )
-                          }
-                        }}
-                        onBlur={() => {
-                          if (durationDraft === null) return
-                          const clamped = clampDurationMinutes(durationDraft)
-                          if (clamped !== null) {
-                            if (clamped !== effectiveDurationMinutes) {
-                              setStartAt(null)
-                            }
-                            onDurationOverrideChange(
-                              clamped === totalDurationMinutes ? null : clamped,
-                            )
-                          }
-                          setDurationDraft(null)
-                        }}
-                        slotProps={{ htmlInput: { inputMode: 'numeric', pattern: '[0-9]*' } }}
-                        sx={{ width: 170 }}
-                      />
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        disabled={effectiveDurationMinutes >= MAX_MANUAL_DURATION_MINUTES}
-                        onClick={() => {
-                          setStartAt(null)
-                          setDurationDraft(null)
-                          onDurationOverrideChange(
-                            Math.min(MAX_MANUAL_DURATION_MINUTES, effectiveDurationMinutes + 15),
-                          )
-                        }}
-                      >
-                        +15 min
-                      </Button>
-                      {durationMinutesOverride !== null &&
-                      durationMinutesOverride !== totalDurationMinutes ? (
-                        <Button
-                          size="small"
-                          onClick={() => {
-                            setStartAt(null)
-                            setDurationDraft(null)
-                            onDurationOverrideChange(null)
-                          }}
-                        >
-                          {t('admin.durationOverrideReset', {
-                            duration: formatBookedTime(totalDurationMinutes),
-                          })}
-                        </Button>
-                      ) : null}
-                    </Stack>
-                  ) : null}
+                  {durationOverrideControls}
                 </Stack>
               ) : null}
             </>
@@ -673,6 +670,16 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
                   }}
                 />
               </Paper>
+
+              {selectedDate === null &&
+              selectedServiceIds.length > 0 &&
+              !monthSlotsLoading &&
+              !monthSlotsError &&
+              monthSlots !== undefined &&
+              availableDates !== null &&
+              availableDates.size === 0 ? (
+                <Alert severity="info">{t('admin.noSlots')}</Alert>
+              ) : null}
 
               {selectedDate && selectedServiceIds.length > 0 ? (
                 <>

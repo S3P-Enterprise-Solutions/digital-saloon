@@ -15,6 +15,7 @@ import {
   parseServiceAccountCredentials,
   subscribeToCalendar,
 } from './lib/googleCalendar/client.js'
+import { performDeleteGoogleCalendarEvent } from './lib/googleCalendar/functions.js'
 import {
   blockedSlotDocIdForGoogleEvent,
   googleEventIdForReservation,
@@ -561,5 +562,268 @@ describe('googleCalendar service account auth & calendar sharing', () => {
     const second = await getServiceAccountAccessToken({}, fakeFetch, 1_700_000_001_000)
     assert.equal(second?.accessToken, 'tok-2')
     clearServiceAccountTokenCache()
+  })
+})
+
+describe('performDeleteGoogleCalendarEvent callable logic', () => {
+  const writableAuth = {
+    accessToken: 'tok-write',
+    integration: {
+      employeeId: null,
+      connected: true,
+      calendarId: 'salon@gmail.com',
+      calendarSummary: 'Salon',
+      accessRole: 'writer',
+      lastSyncAt: null,
+      lastSyncStatus: null,
+      lastSyncError: null,
+      watchChannelId: null,
+      watchResourceId: null,
+      watchChannelToken: null,
+      watchExpiration: null,
+      updatedAt: '2026-11-30T00:00:00.000Z',
+    },
+  }
+
+  const baseSlotData = {
+    source: 'GOOGLE_CALENDAR',
+    employeeId: 'emp-1',
+    googleEventId: 'evt-123',
+    title: 'Client Visit',
+    visibility: 'default',
+    isPrivate: false,
+    privateOverride: null,
+    startAt: '2026-12-02T09:00:00.000Z',
+    endAt: '2026-12-02T10:00:00.000Z',
+    createdAt: '2026-12-01T00:00:00.000Z',
+  }
+
+  it('rejects missing confirmation, missing slotId, missing slot, and non-Google slots', async () => {
+    const noopDeps = {
+      getSlot: async () => ({ exists: false, deleteDoc: async () => {} }),
+      getAccessToken: async () => writableAuth,
+      deleteRemoteEvent: async () => {},
+    }
+
+    await assert.rejects(
+      () =>
+        performDeleteGoogleCalendarEvent(
+          { uid: 'admin-1', isAdmin: true },
+          { slotId: 's1', confirmed: false },
+          noopDeps,
+        ),
+      (err) => err.code === 'invalid-argument',
+    )
+
+    await assert.rejects(
+      () =>
+        performDeleteGoogleCalendarEvent(
+          { uid: 'admin-1', isAdmin: true },
+          { slotId: '  ', confirmed: true },
+          noopDeps,
+        ),
+      (err) => err.code === 'invalid-argument',
+    )
+
+    await assert.rejects(
+      () =>
+        performDeleteGoogleCalendarEvent(
+          { uid: 'admin-1', isAdmin: true },
+          { slotId: 'missing', confirmed: true },
+          noopDeps,
+        ),
+      (err) => err.code === 'not-found',
+    )
+
+    await assert.rejects(
+      () =>
+        performDeleteGoogleCalendarEvent(
+          { uid: 'admin-1', isAdmin: true },
+          { slotId: 'manual-1', confirmed: true },
+          {
+            ...noopDeps,
+            getSlot: async () => ({
+              exists: true,
+              data: { ...baseSlotData, source: 'MANUAL' },
+              deleteDoc: async () => {},
+            }),
+          },
+        ),
+      (err) => err.code === 'failed-precondition',
+    )
+  })
+
+  it('enforces owner vs admin-on-public vs private auth matrix', async () => {
+    let remoteCalls = 0
+    let localDeletes = 0
+    const makeDeps = (slotOverride = {}) => ({
+      getSlot: async () => ({
+        exists: true,
+        data: { ...baseSlotData, ...slotOverride },
+        deleteDoc: async () => {
+          localDeletes += 1
+        },
+      }),
+      getAccessToken: async () => writableAuth,
+      deleteRemoteEvent: async () => {
+        remoteCalls += 1
+      },
+    })
+
+    // Owner deleting own private event -> allowed
+    const res1 = await performDeleteGoogleCalendarEvent(
+      { uid: 'emp-1', isAdmin: false },
+      { slotId: 'gcal_priv', confirmed: true },
+      makeDeps({ isPrivate: true, visibility: 'private' }),
+    )
+    assert.deepEqual(res1, { deleted: true, slotId: 'gcal_priv' })
+    assert.equal(remoteCalls, 1)
+    assert.equal(localDeletes, 1)
+
+    // Admin deleting employee's private event -> denied
+    await assert.rejects(
+      () =>
+        performDeleteGoogleCalendarEvent(
+          { uid: 'admin-1', isAdmin: true },
+          { slotId: 'gcal_priv', confirmed: true },
+          makeDeps({ isPrivate: true, visibility: 'private' }),
+        ),
+      (err) => err.code === 'permission-denied',
+    )
+
+    // Admin deleting employee's non-private event -> allowed
+    const res2 = await performDeleteGoogleCalendarEvent(
+      { uid: 'admin-1', isAdmin: true },
+      { slotId: 'gcal_pub', confirmed: true },
+      makeDeps({ isPrivate: false }),
+    )
+    assert.deepEqual(res2, { deleted: true, slotId: 'gcal_pub' })
+
+    // Other stylist deleting employee's non-private event -> denied
+    await assert.rejects(
+      () =>
+        performDeleteGoogleCalendarEvent(
+          { uid: 'emp-2', isAdmin: false },
+          { slotId: 'gcal_pub', confirmed: true },
+          makeDeps({ isPrivate: false }),
+        ),
+      (err) => err.code === 'permission-denied',
+    )
+
+    // Non-admin stylist deleting salon-wide event -> denied
+    await assert.rejects(
+      () =>
+        performDeleteGoogleCalendarEvent(
+          { uid: 'emp-1', isAdmin: false },
+          { slotId: 'gcal_salon', confirmed: true },
+          makeDeps({ employeeId: null }),
+        ),
+      (err) => err.code === 'permission-denied',
+    )
+  })
+
+  it('rejects disconnected or read-only calendars and maps Google API & Firestore errors', async () => {
+    const slotDeps = {
+      getSlot: async () => ({
+        exists: true,
+        data: baseSlotData,
+        deleteDoc: async () => {},
+      }),
+      deleteRemoteEvent: async () => {},
+    }
+
+    await assert.rejects(
+      () =>
+        performDeleteGoogleCalendarEvent(
+          { uid: 'emp-1', isAdmin: false },
+          { slotId: 's1', confirmed: true },
+          { ...slotDeps, getAccessToken: async () => null },
+        ),
+      (err) => err.code === 'failed-precondition',
+    )
+
+    await assert.rejects(
+      () =>
+        performDeleteGoogleCalendarEvent(
+          { uid: 'emp-1', isAdmin: false },
+          { slotId: 's1', confirmed: true },
+          {
+            ...slotDeps,
+            getAccessToken: async () => ({
+              ...writableAuth,
+              integration: { ...writableAuth.integration, accessRole: 'reader' },
+            }),
+          },
+        ),
+      (err) => err.code === 'failed-precondition',
+    )
+
+    await assert.rejects(
+      () =>
+        performDeleteGoogleCalendarEvent(
+          { uid: 'emp-1', isAdmin: false },
+          { slotId: 's1', confirmed: true },
+          {
+            ...slotDeps,
+            getAccessToken: async () => writableAuth,
+            deleteRemoteEvent: async () => {
+              throw new GoogleApiError(403, 'forbidden')
+            },
+          },
+        ),
+      (err) => err.code === 'permission-denied',
+    )
+
+    await assert.rejects(
+      () =>
+        performDeleteGoogleCalendarEvent(
+          { uid: 'emp-1', isAdmin: false },
+          { slotId: 's1', confirmed: true },
+          {
+            ...slotDeps,
+            getAccessToken: async () => writableAuth,
+            deleteRemoteEvent: async () => {
+              throw new GoogleApiError(401, 'unauthorized')
+            },
+          },
+        ),
+      (err) => err.code === 'unauthenticated',
+    )
+
+    await assert.rejects(
+      () =>
+        performDeleteGoogleCalendarEvent(
+          { uid: 'emp-1', isAdmin: false },
+          { slotId: 's1', confirmed: true },
+          {
+            ...slotDeps,
+            getAccessToken: async () => writableAuth,
+            deleteRemoteEvent: async () => {
+              throw new GoogleApiError(503, 'backend unavailable')
+            },
+          },
+        ),
+      (err) => err.code === 'unavailable',
+    )
+
+    await assert.rejects(
+      () =>
+        performDeleteGoogleCalendarEvent(
+          { uid: 'emp-1', isAdmin: false },
+          { slotId: 's1', confirmed: true },
+          {
+            getSlot: async () => ({
+              exists: true,
+              data: baseSlotData,
+              deleteDoc: async () => {
+                throw new Error('firestore unavailable')
+              },
+            }),
+            getAccessToken: async () => writableAuth,
+            deleteRemoteEvent: async () => {},
+          },
+        ),
+      (err) => err.code === 'internal' && /removed from Google Calendar/i.test(err.message),
+    )
   })
 })

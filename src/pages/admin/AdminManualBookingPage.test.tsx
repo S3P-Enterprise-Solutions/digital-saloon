@@ -112,4 +112,27 @@ describe('AdminManualBookingPage', () => {
     expect(step2Html).toContain('Nächster freier Termin')
     expect(step2Html).toContain('Termin anlegen')
   })
+
+  it('shows an explicit empty-availability alert on step 2 when no slots exist and keeps duration controls accessible', () => {
+    const emptyStep2Html = renderToStaticMarkup(
+      <ThemeProvider theme={theme}>
+        <LocaleProvider>
+          <AdminManualBookingPage
+            {...baseProps}
+            mode="create"
+            step={2}
+            selectedServiceIds={['svc-cut']}
+            selectedDate={null}
+            monthSlots={[]}
+            slots={undefined}
+            onDurationOverrideChange={() => {}}
+          />
+        </LocaleProvider>
+      </ThemeProvider>,
+    )
+
+    expect(emptyStep2Html).toContain(de['admin.noSlots'])
+    expect(emptyStep2Html).toContain('-15 min')
+    expect(emptyStep2Html).toContain('+15 min')
+  })
 })

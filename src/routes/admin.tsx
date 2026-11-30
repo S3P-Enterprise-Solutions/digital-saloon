@@ -213,6 +213,15 @@ const adminDetailSearchSchema = v.object({
   from: optionalSearchParam(v.literal('pending')),
 })
 
+function googleCalendarDeleteErrorMessage(
+  isError: boolean,
+  error: unknown,
+  fallback: string,
+): string | null {
+  if (!isError) return null
+  return error instanceof Error && error.message ? error.message : fallback
+}
+
 const AdminIndexRoute: React.FunctionComponent = () => {
   const salon = useSalon()
   const navigate = useNavigate()
@@ -365,13 +374,11 @@ const AdminIndexRoute: React.FunctionComponent = () => {
         await deleteGoogleEvent.mutateAsync(slotId)
       }}
       deleteBlockedSlotBusy={deleteGoogleEvent.isPending}
-      deleteBlockedSlotError={
-        deleteGoogleEvent.isError
-          ? deleteGoogleEvent.error instanceof Error && deleteGoogleEvent.error.message
-            ? deleteGoogleEvent.error.message
-            : t('admin.googleCalendarDeleteFailed')
-          : null
-      }
+      deleteBlockedSlotError={googleCalendarDeleteErrorMessage(
+        deleteGoogleEvent.isError,
+        deleteGoogleEvent.error,
+        t('admin.googleCalendarDeleteFailed'),
+      )}
       onClearDeleteBlockedSlotError={() => {
         deleteGoogleEvent.reset()
       }}
@@ -476,13 +483,11 @@ export const adminReservationsRoute = createRoute({
           await deleteGoogleEvent.mutateAsync(slotId)
         }}
         deleteBlockedSlotBusy={deleteGoogleEvent.isPending}
-        deleteBlockedSlotError={
-          deleteGoogleEvent.isError
-            ? deleteGoogleEvent.error instanceof Error && deleteGoogleEvent.error.message
-              ? deleteGoogleEvent.error.message
-              : t('admin.googleCalendarDeleteFailed')
-            : null
-        }
+        deleteBlockedSlotError={googleCalendarDeleteErrorMessage(
+          deleteGoogleEvent.isError,
+          deleteGoogleEvent.error,
+          t('admin.googleCalendarDeleteFailed'),
+        )}
         onClearDeleteBlockedSlotError={() => {
           deleteGoogleEvent.reset()
         }}
