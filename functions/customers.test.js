@@ -11,8 +11,10 @@ import {
   isLikelyPrivateOrNonCustomerEvent,
   maxYearMonth,
   nameOrderInsensitiveKey,
+  readLastVisitMonth,
   toYearMonth,
 } from './lib/customers/matching.js'
+import { legacyDateFieldDeletes } from './lib/customers/store.js'
 
 describe('customer smart calendar matching & seeding', () => {
   it('identifies likely private or non-customer events in DE, IT, and EN', () => {
@@ -89,6 +91,25 @@ describe('customer smart calendar matching & seeding', () => {
     assert.equal(maxYearMonth('2026-06', '2026-03'), '2026-06')
     assert.equal(maxYearMonth(null, '2026-04-05T09:00:00.000Z'), '2026-04')
     assert.equal(maxYearMonth(null, null), null)
+
+    assert.equal(readLastVisitMonth({ lastVisitMonth: '2026-08' }), '2026-08')
+    assert.equal(readLastVisitMonth({ lastVisitAt: '2026-05-12T10:00:00.000Z' }), '2026-05')
+    assert.equal(
+      readLastVisitMonth({ lastVisitMonth: '2026-08', lastVisitAt: '2026-05-12T10:00:00.000Z' }),
+      '2026-08',
+    )
+    assert.equal(readLastVisitMonth({}), null)
+
+    assert.deepEqual(Object.keys(legacyDateFieldDeletes({ lastVisitMonth: '2026-08' })), [])
+    assert.deepEqual(
+      Object.keys(
+        legacyDateFieldDeletes({
+          lastVisitAt: '2026-05-12T10:00:00.000Z',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        }),
+      ).sort(),
+      ['createdAt', 'lastVisitAt'],
+    )
   })
 
   it('matches calendar event titles in both First Last and Last First order', () => {

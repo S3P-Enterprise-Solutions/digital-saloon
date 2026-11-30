@@ -350,6 +350,17 @@ export function maxYearMonth(
   return ymB > ymA ? ymB : ymA
 }
 
+/** Reads `lastVisitMonth` from a customer doc, falling back to legacy `lastVisitAt`. */
+export function readLastVisitMonth(data: Record<string, unknown>): string | null {
+  if (typeof data.lastVisitMonth === 'string') {
+    return toYearMonth(data.lastVisitMonth)
+  }
+  if (typeof data.lastVisitAt === 'string') {
+    return toYearMonth(data.lastVisitAt)
+  }
+  return null
+}
+
 export type CalendarEventForSeeding = {
   title?: string | null
   startAt: string

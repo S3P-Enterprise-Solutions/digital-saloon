@@ -1,4 +1,4 @@
-import { FieldValue, getFirestore } from 'firebase-admin/firestore'
+import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 
 import { assertStaff } from '../authz'
@@ -11,9 +11,14 @@ import {
   nameOrderInsensitiveKey,
   normalizeCustomerEmail,
   normalizeCustomerName,
-  toYearMonth,
+  readLastVisitMonth,
 } from './matching'
-import { customersCollection, type CustomerDoc, type CustomerWithId } from './store'
+import {
+  customersCollection,
+  legacyDateFieldDeletes,
+  type CustomerDoc,
+  type CustomerWithId,
+} from './store'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MAX_HISTORY_ITEMS = 50
@@ -45,13 +50,7 @@ function toCustomerWithId(id: string, data: FirebaseFirestore.DocumentData): Cus
         ? data.source
         : 'MANUAL',
     visitCount: typeof data.visitCount === 'number' ? data.visitCount : 0,
-    lastVisitMonth: toYearMonth(
-      typeof data.lastVisitMonth === 'string'
-        ? data.lastVisitMonth
-        : typeof data.lastVisitAt === 'string'
-          ? data.lastVisitAt
-          : null,
-    ),
+    lastVisitMonth: readLastVisitMonth(data),
     archived: Boolean(data.archived),
   }
 }
@@ -407,13 +406,7 @@ export const saveCustomer = onCall({ region: functionsRegion }, async (request) 
       throw new HttpsError('not-found', 'Customer not found.')
     }
     const existingData = existing.data()!
-    const lastVisitMonth = toYearMonth(
-      typeof existingData.lastVisitMonth === 'string'
-        ? existingData.lastVisitMonth
-        : typeof existingData.lastVisitAt === 'string'
-          ? existingData.lastVisitAt
-          : null,
-    )
+    const lastVisitMonth = readLastVisitMonth(existingData)
     await ref.update({
       firstName,
       lastName,
@@ -423,9 +416,7 @@ export const saveCustomer = onCall({ region: functionsRegion }, async (request) 
       phone,
       stylistNotes,
       lastVisitMonth,
-      lastVisitAt: FieldValue.delete(),
-      createdAt: FieldValue.delete(),
-      updatedAt: FieldValue.delete(),
+      ...legacyDateFieldDeletes(existingData),
     })
     const after = await ref.get()
     return { customer: toCustomerWithId(after.id, after.data()!) }
@@ -468,20 +459,12 @@ export const archiveCustomer = onCall({ region: functionsRegion }, async (reques
   }
 
   const existingData = snap.data()!
-  const lastVisitMonth = toYearMonth(
-    typeof existingData.lastVisitMonth === 'string'
-      ? existingData.lastVisitMonth
-      : typeof existingData.lastVisitAt === 'string'
-        ? existingData.lastVisitAt
-        : null,
-  )
+  const lastVisitMonth = readLastVisitMonth(existingData)
 
   await ref.update({
     archived: true,
     lastVisitMonth,
-    lastVisitAt: FieldValue.delete(),
-    createdAt: FieldValue.delete(),
-    updatedAt: FieldValue.delete(),
+    ...legacyDateFieldDeletes(existingData),
   })
 
   return { ok: true as const }

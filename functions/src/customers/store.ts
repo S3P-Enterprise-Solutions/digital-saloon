@@ -9,6 +9,7 @@ import {
   nameOrderInsensitiveKey,
   normalizeCustomerEmail,
   normalizeCustomerName,
+  readLastVisitMonth,
   toYearMonth,
 } from './matching'
 
@@ -32,6 +33,15 @@ export type CustomerWithId = CustomerDoc & { id: string }
 
 export function customersCollection(db: Firestore, salonId: string) {
   return db.collection('salons').doc(salonId).collection('customers')
+}
+
+/** Returns `FieldValue.delete()` entries only for legacy date fields still present on the doc. */
+export function legacyDateFieldDeletes(data: Record<string, unknown>): Record<string, FieldValue> {
+  const deletes: Record<string, FieldValue> = {}
+  if ('lastVisitAt' in data) deletes.lastVisitAt = FieldValue.delete()
+  if ('createdAt' in data) deletes.createdAt = FieldValue.delete()
+  if ('updatedAt' in data) deletes.updatedAt = FieldValue.delete()
+  return deletes
 }
 
 export type UpsertCustomerForBookingInput = {
@@ -109,7 +119,7 @@ export async function upsertCustomerForBooking(
     }
 
     if (matchedRef && prevData) {
-      const prevLastVisitMonth = toYearMonth(prevData.lastVisitMonth ?? prevData.lastVisitAt)
+      const prevLastVisitMonth = readLastVisitMonth(prevData as Record<string, unknown>)
       const lastVisitMonth = maxYearMonth(prevLastVisitMonth, nextLastVisitMonth)
 
       const shouldIncrement =
@@ -128,9 +138,7 @@ export async function upsertCustomerForBooking(
           : {}),
         lastVisitMonth,
         archived: false,
-        lastVisitAt: FieldValue.delete(),
-        createdAt: FieldValue.delete(),
-        updatedAt: FieldValue.delete(),
+        ...legacyDateFieldDeletes(prevData as Record<string, unknown>),
       })
       return matchedRef.id
     }
