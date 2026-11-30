@@ -99,11 +99,11 @@ export async function unregisterStoredPushToken(): Promise<void> {
   if (typeof window === 'undefined') return
   const token = readStoredPushToken()
   if (!token) return
-  writeStoredPushToken(null)
   try {
     await unregisterPushTokenCallable(token)
+    writeStoredPushToken(null)
   } catch {
-    // Non-blocking on sign-out.
+    // Non-blocking on sign-out; keep stored token so a later retry can clean it up.
   }
 }
 
@@ -131,16 +131,14 @@ export function parseServiceWorkerPushMessage(data: unknown): ForegroundPushMess
 }
 
 /**
- * Subscribes to foreground push messages from both the service worker `postMessage` bridge
- * and Firebase Messaging's `onMessage` callback.
+ * Subscribes to foreground push messages forwarded by `firebase-messaging-sw.js`.
+ * Using the service worker as the single foreground bridge avoids duplicate toasts
+ * when both SW `push` and Firebase `onMessage` would otherwise fire.
  */
 export function subscribeForegroundPushMessages(
   onReceive: (message: ForegroundPushMessage) => void,
 ): () => void {
   if (!isPushEnvironmentSupported()) return () => {}
-
-  let disposed = false
-  let unsubscribeFcm: (() => void) | null = null
 
   const handleSwMessage = (event: MessageEvent): void => {
     const parsed = parseServiceWorkerPushMessage(event.data)
@@ -151,31 +149,7 @@ export function subscribeForegroundPushMessages(
 
   navigator.serviceWorker.addEventListener('message', handleSwMessage)
 
-  void getFirebaseMessaging().then(async (messaging) => {
-    if (disposed || !messaging) return
-    const { onMessage } = await import('firebase/messaging')
-    if (disposed) return
-    unsubscribeFcm = onMessage(messaging, (payload) => {
-      const title =
-        payload.data?.title?.trim() || payload.notification?.title?.trim() || 'SalonFlow'
-      const body = payload.data?.body?.trim() || payload.notification?.body?.trim() || ''
-      if (!title && !body) return
-      const link = payload.data?.link?.trim() || ''
-      const reservationId = payload.data?.reservationId?.trim() || ''
-      onReceive({
-        id: reservationId ? `${reservationId}-${Date.now()}` : `push-${Date.now()}`,
-        title,
-        body,
-        link,
-      })
-    })
-  })
-
   return () => {
-    disposed = true
     navigator.serviceWorker.removeEventListener('message', handleSwMessage)
-    if (unsubscribeFcm) {
-      unsubscribeFcm()
-    }
   }
 }

@@ -147,12 +147,41 @@ export function isEmulatorEnvironment(
   return env.FUNCTIONS_EMULATOR === 'true'
 }
 
-function chunkArray<T>(items: readonly T[], size: number): T[][] {
-  const chunks: T[][] = []
-  for (let i = 0; i < items.length; i += size) {
-    chunks.push(items.slice(i, i + size))
+export function dedupePushTargets(targets: readonly StaffPushTarget[]): StaffPushTarget[] {
+  const byDocId = new Map<string, StaffPushTarget>()
+  for (const target of targets) {
+    if (!byDocId.has(target.tokenDocId)) {
+      byDocId.set(target.tokenDocId, target)
+    }
   }
-  return chunks
+  return Array.from(byDocId.values())
+}
+
+/**
+ * FCM `webpush.fcmOptions.link` requires an absolute HTTPS URL.
+ * Returns null when `PUBLIC_APP_URL` is unset or non-HTTPS; the service worker still
+ * resolves relative `data.link` against `self.location.origin` on notification click.
+ */
+export function resolveWebPushFcmLink(
+  publicBaseUrl: string | undefined,
+  relativeLink: string,
+): string | null {
+  const trimmed = publicBaseUrl?.trim().replace(/\/+$/, '') ?? ''
+  if (!trimmed.startsWith('https://')) return null
+  return `${trimmed}${relativeLink}`
+}
+
+function toPushTarget(id: string, data: Record<string, unknown>): StaffPushTarget | null {
+  const token = typeof data.token === 'string' ? data.token.trim() : ''
+  const uid = typeof data.uid === 'string' ? data.uid.trim() : ''
+  if (!token || !uid) return null
+  return {
+    tokenDocId: id,
+    uid,
+    role: data.role === 'admin' ? 'admin' : 'employee',
+    token,
+    locale: data.locale === 'it' ? 'it' : 'de',
+  }
 }
 
 async function loadRecipientTargets(
@@ -160,33 +189,24 @@ async function loadRecipientTargets(
   salonId: string,
   employeeId: string | null,
 ): Promise<StaffPushTarget[]> {
-  const adminsSnap = await db.collection('users').where('role', '==', 'admin').get()
-  const adminUids = adminsSnap.docs.map((doc) => doc.id)
-  const recipientUids = resolveRecipientUids(adminUids, employeeId)
-  if (recipientUids.length === 0) return []
-
   const pushTokensCol = db.collection('salons').doc(salonId).collection('pushTokens')
-  const snapshots = await Promise.all(
-    chunkArray(recipientUids, 30).map((chunk) => pushTokensCol.where('uid', 'in', chunk).get()),
-  )
+  const trimmedEmployeeId = employeeId?.trim() ?? ''
 
-  const targets: StaffPushTarget[] = []
+  // Query admin tokens directly by role so both Firestore admins and operator-claim admins receive pushes.
+  const queries = [pushTokensCol.where('role', '==', 'admin').get()]
+  if (trimmedEmployeeId) {
+    queries.push(pushTokensCol.where('uid', '==', trimmedEmployeeId).get())
+  }
+
+  const snapshots = await Promise.all(queries)
+  const rawTargets: StaffPushTarget[] = []
   for (const snap of snapshots) {
     for (const doc of snap.docs) {
-      const data = doc.data()
-      const token = typeof data.token === 'string' ? data.token.trim() : ''
-      const uid = typeof data.uid === 'string' ? data.uid.trim() : ''
-      if (!token || !uid) continue
-      targets.push({
-        tokenDocId: doc.id,
-        uid,
-        role: data.role === 'admin' ? 'admin' : 'employee',
-        token,
-        locale: data.locale === 'it' ? 'it' : 'de',
-      })
+      const target = toPushTarget(doc.id, doc.data())
+      if (target) rawTargets.push(target)
     }
   }
-  return targets
+  return dedupePushTargets(rawTargets)
 }
 
 export async function sendStaffPushNotifications(
@@ -207,10 +227,9 @@ export async function sendStaffPushNotifications(
     return { attempted: 0, sent: 0, pruned: 0, simulated: false }
   }
 
-  const publicBaseUrl = env.PUBLIC_APP_URL?.trim().replace(/\/+$/, '') || ''
   const built = targets.map((target) => {
     const content = buildStaffPushMessage(input, target)
-    const fullLink = publicBaseUrl ? `${publicBaseUrl}${content.link}` : content.link
+    const fcmLink = resolveWebPushFcmLink(env.PUBLIC_APP_URL, content.link)
     const message: Message = {
       token: target.token,
       notification: {
@@ -224,11 +243,15 @@ export async function sendStaffPushNotifications(
         body: content.body,
         link: content.link,
       },
-      webpush: {
-        fcmOptions: {
-          link: fullLink,
-        },
-      },
+      ...(fcmLink
+        ? {
+            webpush: {
+              fcmOptions: {
+                link: fcmLink,
+              },
+            },
+          }
+        : {}),
     }
     return { target, content, message }
   })
@@ -268,7 +291,7 @@ export async function sendStaffPushNotifications(
   }
 }
 
-/** Caps wait and swallows errors so booking callables stay responsive if FCM is slow. */
+/** Caps wait and attaches a rejection handler directly so late failures after timeout are never unhandled. */
 export async function notifyStaffPushWithBudget(
   input: StaffPushInput,
   options?: {
@@ -278,14 +301,18 @@ export async function notifyStaffPushWithBudget(
     sendBatch?: PushBatchSender
   },
 ): Promise<void> {
-  try {
-    await Promise.race([
-      sendStaffPushNotifications(input, options),
-      new Promise<void>((resolve) => {
-        setTimeout(resolve, PUSH_WAIT_TIMEOUT_MS)
-      }),
-    ])
-  } catch (error) {
+  const sendPromise = sendStaffPushNotifications(input, options).catch((error) => {
     console.error('[push] Failed to send staff push notification:', error)
+  })
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeoutPromise = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, PUSH_WAIT_TIMEOUT_MS)
+  })
+  try {
+    await Promise.race([sendPromise, timeoutPromise])
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer)
+    }
   }
 }

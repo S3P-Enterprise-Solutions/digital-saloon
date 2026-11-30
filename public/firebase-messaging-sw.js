@@ -24,9 +24,7 @@ self.addEventListener('push', (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      const visibleClients = clients.filter(
-        (client) => client.visibilityState === 'visible' && client.focused,
-      )
+      const visibleClients = clients.filter((client) => client.visibilityState === 'visible')
       if (visibleClients.length > 0) {
         for (const client of visibleClients) {
           client.postMessage({

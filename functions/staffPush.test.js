@@ -8,9 +8,11 @@ import {
 } from './lib/notifications/pushTokens.js'
 import {
   buildStaffPushMessage,
+  dedupePushTargets,
   extractStaleTokenDocIds,
   isEmulatorEnvironment,
   resolveRecipientUids,
+  resolveWebPushFcmLink,
 } from './lib/notifications/sendStaffPush.js'
 
 const BASE_INPUT = {
@@ -112,4 +114,37 @@ test('isEmulatorEnvironment detects FUNCTIONS_EMULATOR=true', () => {
   assert.equal(isEmulatorEnvironment({ FUNCTIONS_EMULATOR: 'true' }), true)
   assert.equal(isEmulatorEnvironment({ FUNCTIONS_EMULATOR: 'false' }), false)
   assert.equal(isEmulatorEnvironment({}), false)
+})
+
+test('dedupePushTargets deduplicates overlapping admin and employee token docs', () => {
+  const adminToken = {
+    tokenDocId: 'tok-1',
+    uid: 'admin-emp-1',
+    role: 'admin',
+    token: 't1',
+    locale: 'de',
+  }
+  const empToken = {
+    tokenDocId: 'tok-2',
+    uid: 'emp-2',
+    role: 'employee',
+    token: 't2',
+    locale: 'it',
+  }
+  const deduped = dedupePushTargets([adminToken, adminToken, empToken])
+  assert.deepEqual(deduped, [adminToken, empToken])
+})
+
+test('resolveWebPushFcmLink requires an absolute HTTPS PUBLIC_APP_URL', () => {
+  assert.equal(
+    resolveWebPushFcmLink('https://kimm.example.com/', '/admin'),
+    'https://kimm.example.com/admin',
+  )
+  assert.equal(
+    resolveWebPushFcmLink('https://kimm.example.com', '/employee/bookings'),
+    'https://kimm.example.com/employee/bookings',
+  )
+  assert.equal(resolveWebPushFcmLink('http://127.0.0.1:3100', '/admin'), null)
+  assert.equal(resolveWebPushFcmLink('', '/admin'), null)
+  assert.equal(resolveWebPushFcmLink(undefined, '/admin'), null)
 })
