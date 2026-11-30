@@ -411,6 +411,7 @@ export type Messages = {
   'admin.employeesRoleEmployee': string
   'admin.employeesRoleAdmin': string
   'admin.employeesRolePrimaryLocked': string
+  'admin.employeesRoleSelfLocked': string
   'admin.employeesSelfAccountLocked': string
   'admin.employeesRoleUpdated': string
   'admin.employeesManageTitle': string
@@ -1213,6 +1214,7 @@ export const de: Messages = {
   'admin.employeesRoleEmployee': 'Mitarbeiter',
   'admin.employeesRoleAdmin': 'Admin',
   'admin.employeesRolePrimaryLocked': 'Die Rolle des Haupt-Admins kann nicht geändert werden.',
+  'admin.employeesRoleSelfLocked': 'Die eigene Rolle kann nicht geändert werden.',
   'admin.employeesSelfAccountLocked':
     'Das eigene Konto kann hier nicht deaktiviert oder entfernt werden.',
   'admin.employeesRoleUpdated': 'Rolle wurde aktualisiert.',
@@ -2042,6 +2044,7 @@ export const it: Messages = {
   'admin.employeesRoleEmployee': 'Collaboratore',
   'admin.employeesRoleAdmin': 'Admin',
   'admin.employeesRolePrimaryLocked': 'Il ruolo dell’admin principale non può essere modificato.',
+  'admin.employeesRoleSelfLocked': 'Il proprio ruolo non può essere modificato.',
   'admin.employeesSelfAccountLocked':
     'Il proprio account non può essere disattivato o rimosso da qui.',
   'admin.employeesRoleUpdated': 'Ruolo aggiornato.',

@@ -1093,8 +1093,7 @@ export const adminSettingsRoute = createRoute({
     const createEmployee = useCreateEmployeeAccount()
     const employeeManagementEnabled = isEmployeeManagementEnabled()
     const ops = useAdminOps()
-    const employees = useAdminEmployees(true)
-    const gcalEmployees = employees.data?.filter((emp) => !emp.removedAt)
+    const employees = useActiveEmployees()
     const gcalEmployeeId = settingsSearch.gcalEmployee ?? null
     const setGcalEmployeeId = (empId: string | null) => {
       void navigate({
@@ -1133,7 +1132,7 @@ export const adminSettingsRoute = createRoute({
           saveSalon.mutate(details)
         }}
         googleCalendar={{
-          employees: gcalEmployees,
+          employees: employees.data,
           selectedEmployeeId: gcalEmployeeId,
           onSelectEmployee: setGcalEmployeeId,
           status: gcalStatus.data,
@@ -1291,7 +1290,6 @@ export const adminEmployeesRoute = createRoute({
 
     const employeeIds = new Set(employeesQuery.data?.map((emp) => emp.id) ?? [])
     const allStaff = staffOverview.data?.staff ?? []
-    const adminStaff = allStaff.filter((member) => member.role !== 'employee')
     const linkableAdmins = allStaff.filter((member) => !employeeIds.has(member.uid))
 
     return (
@@ -1299,7 +1297,7 @@ export const adminEmployeesRoute = createRoute({
         employees={employeesQuery.data}
         isLoading={employeesQuery.isLoading}
         isError={employeesQuery.isError}
-        adminStaff={adminStaff}
+        staffMembers={allStaff}
         linkableAdmins={linkableAdmins}
         services={services.data}
         servicesLoading={services.isLoading}

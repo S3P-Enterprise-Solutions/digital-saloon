@@ -22,6 +22,12 @@ import { slotsByDate, viennaTodayYmd } from '../../data/bookingCalendar'
 import type { CustomerContextResponse, CustomerHistoryItem } from '../../data/customersApi'
 import { formatViennaTime } from '../../data/dateFormat'
 import type { EmployeeWithId } from '../../data/employees'
+import {
+  clampDurationMinutes,
+  MAX_MANUAL_DURATION_MINUTES,
+  MIN_MANUAL_DURATION_MINUTES,
+  parseDurationMinutes,
+} from '../../data/manualBookingDuration'
 import { arePricesVisible } from '../../data/salonConfig'
 import type { Customer } from '../../data/schemas'
 import { formatServicePriceRange, localizedServiceName } from '../../data/serviceForm'
@@ -172,12 +178,6 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
   )
   const effectiveDurationMinutes = durationMinutesOverride ?? totalDurationMinutes
   const durationInputValue = durationDraft ?? String(effectiveDurationMinutes)
-  const parseDurationMinutes = (raw: string): number | null => {
-    const trimmed = raw.trim()
-    if (!/^\d+$/.test(trimmed)) return null
-    const parsed = Number(trimmed)
-    return Number.isInteger(parsed) && parsed >= 5 && parsed <= 600 ? parsed : null
-  }
   const durationDraftOutOfRange =
     durationDraft !== null &&
     durationDraft.trim() !== '' &&
@@ -433,11 +433,13 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
                   <Button
                     size="small"
                     variant="outlined"
-                    disabled={effectiveDurationMinutes <= 5}
+                    disabled={effectiveDurationMinutes <= MIN_MANUAL_DURATION_MINUTES}
                     onClick={() => {
                       setStartAt(null)
                       setDurationDraft(null)
-                      onDurationOverrideChange(Math.max(5, effectiveDurationMinutes - 15))
+                      onDurationOverrideChange(
+                        Math.max(MIN_MANUAL_DURATION_MINUTES, effectiveDurationMinutes - 15),
+                      )
                     }}
                   >
                     -15 min
@@ -460,18 +462,12 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
                     }}
                     onBlur={() => {
                       if (durationDraft === null) return
-                      const trimmed = durationDraft.trim()
-                      if (trimmed !== '') {
-                        const rawNum = Number(trimmed)
-                        if (Number.isFinite(rawNum)) {
-                          const clamped = Math.min(600, Math.max(5, Math.round(rawNum)))
-                          if (clamped !== effectiveDurationMinutes) {
-                            setStartAt(null)
-                          }
-                          onDurationOverrideChange(
-                            clamped === totalDurationMinutes ? null : clamped,
-                          )
+                      const clamped = clampDurationMinutes(durationDraft)
+                      if (clamped !== null) {
+                        if (clamped !== effectiveDurationMinutes) {
+                          setStartAt(null)
                         }
+                        onDurationOverrideChange(clamped === totalDurationMinutes ? null : clamped)
                       }
                       setDurationDraft(null)
                     }}
@@ -481,11 +477,13 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
                   <Button
                     size="small"
                     variant="outlined"
-                    disabled={effectiveDurationMinutes >= 600}
+                    disabled={effectiveDurationMinutes >= MAX_MANUAL_DURATION_MINUTES}
                     onClick={() => {
                       setStartAt(null)
                       setDurationDraft(null)
-                      onDurationOverrideChange(Math.min(600, effectiveDurationMinutes + 15))
+                      onDurationOverrideChange(
+                        Math.min(MAX_MANUAL_DURATION_MINUTES, effectiveDurationMinutes + 15),
+                      )
                     }}
                   >
                     +15 min

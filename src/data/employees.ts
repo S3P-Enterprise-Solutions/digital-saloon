@@ -8,7 +8,10 @@ import { employeeSchema, type Employee } from './schemas'
 
 export type EmployeeWithId = Employee & { id: string }
 
-function employeeFromFirestoreDoc(id: string, data: Record<string, unknown>): EmployeeWithId {
+export function employeeFromFirestoreDoc(
+  id: string,
+  data: Record<string, unknown>,
+): EmployeeWithId {
   const parsed = v.safeParse(employeeSchema, data)
   if (parsed.success) {
     return { id, ...parsed.output }
@@ -49,6 +52,10 @@ export async function fetchEmployeeByUid(employeeUid: string): Promise<EmployeeW
   return employeeFromFirestoreDoc(snapshot.id, snapshot.data())
 }
 
+export function sortEmployeesByDisplayName(employees: EmployeeWithId[]): EmployeeWithId[] {
+  return [...employees].sort((a, b) => a.displayName.localeCompare(b.displayName))
+}
+
 /** Bookable roster for admin calendars/manual booking (aligns with backend eligibility). */
 export async function fetchActiveEmployees(): Promise<EmployeeWithId[]> {
   const salonId = getSalonId()
@@ -58,10 +65,11 @@ export async function fetchActiveEmployees(): Promise<EmployeeWithId[]> {
     query(collection(firestore, employeesCollectionPath(salonId)), where('active', '==', true)),
   )
 
-  return snap.docs
-    .map((docSnap) => employeeFromFirestoreDoc(docSnap.id, docSnap.data()))
-    .filter((employee) => employee.active && !employee.authDisabled && !employee.removedAt)
-    .sort((a, b) => a.displayName.localeCompare(b.displayName))
+  return sortEmployeesByDisplayName(
+    snap.docs
+      .map((docSnap) => employeeFromFirestoreDoc(docSnap.id, docSnap.data()))
+      .filter((employee) => employee.active && !employee.authDisabled && !employee.removedAt),
+  )
 }
 
 /** Full employee list for admin UI (includes inactive and removed). */
@@ -70,7 +78,7 @@ export async function fetchEmployees(): Promise<EmployeeWithId[]> {
   // Avoid Firestore `orderBy('displayName')` so legacy docs missing `displayName` are included.
   const snap = await getDocs(collection(firestore, employeesCollectionPath(salonId)))
 
-  return snap.docs
-    .map((docSnap) => employeeFromFirestoreDoc(docSnap.id, docSnap.data()))
-    .sort((a, b) => a.displayName.localeCompare(b.displayName))
+  return sortEmployeesByDisplayName(
+    snap.docs.map((docSnap) => employeeFromFirestoreDoc(docSnap.id, docSnap.data())),
+  )
 }

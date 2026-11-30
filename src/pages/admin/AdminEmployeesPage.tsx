@@ -61,7 +61,7 @@ export type AdminEmployeesPageProps = {
   employees: EmployeeWithId[] | undefined
   isLoading: boolean
   isError: boolean
-  adminStaff: StaffMember[]
+  staffMembers: StaffMember[]
   linkableAdmins: StaffMember[]
   services: ServiceWithId[] | undefined
   servicesLoading: boolean
@@ -843,7 +843,7 @@ const EmployeeAccountDialog: React.FunctionComponent<EmployeeAccountDialogProps>
                   isEmployeePrimaryAdmin
                     ? t('admin.employeesRolePrimaryLocked')
                     : isSelf
-                      ? t('admin.employeesSelfAccountLocked')
+                      ? t('admin.employeesRoleSelfLocked')
                       : undefined
                 }
                 onChange={(event) => {
@@ -889,6 +889,11 @@ const EmployeeAccountDialog: React.FunctionComponent<EmployeeAccountDialogProps>
                     : t('admin.employeesAuthEnabled')
                 }
               />
+              {isSelf ? (
+                <Typography variant="caption" color="text.secondary">
+                  {t('admin.employeesSelfAccountLocked')}
+                </Typography>
+              ) : null}
               {employee.email && !removed ? (
                 <Box>
                   <Button
@@ -971,7 +976,7 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
   employees,
   isLoading,
   isError,
-  adminStaff,
+  staffMembers,
   linkableAdmins,
   services,
   servicesLoading,
@@ -1016,7 +1021,7 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
   const [quickLinkUid, setQuickLinkUid] = useState<string | null>(null)
   const [quickLinkError, setQuickLinkError] = useState<string | null>(null)
   const selected = employees?.find((emp) => emp.id === selectedEmployeeId) ?? null
-  const adminByUid = new Map(adminStaff.map((member) => [member.uid, member]))
+  const staffByUid = new Map(staffMembers.map((member) => [member.uid, member]))
 
   return (
     <Stack spacing={3} sx={{ maxWidth: 860 }}>
@@ -1189,7 +1194,7 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
                       <Typography variant="body2" color="text.secondary">
                         {emp.email}
                       </Typography>
-                      {adminByUid.has(emp.id) ? (
+                      {staffByUid.get(emp.id)?.role === 'admin' ? (
                         <Chip
                           size="small"
                           variant="outlined"
@@ -1218,9 +1223,9 @@ export const AdminEmployeesPage: React.FunctionComponent<AdminEmployeesPageProps
                       <EmployeeEditor
                         key={selected.updatedAt}
                         employee={selected}
-                        employeeRole={adminByUid.has(selected.id) ? 'admin' : 'employee'}
+                        employeeRole={staffByUid.get(selected.id)?.role ?? 'employee'}
                         isEmployeePrimaryAdmin={
-                          adminByUid.get(selected.id)?.isPrimaryAdmin === true
+                          staffByUid.get(selected.id)?.isPrimaryAdmin === true
                         }
                         isSelf={selected.id === currentUserUid}
                         services={services}
