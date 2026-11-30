@@ -7,6 +7,7 @@ import * as v from 'valibot'
 import { isEmployeeManagementEnabled } from '../brands/employeeManagement'
 import { useAuth } from '../auth/AuthProvider'
 import { PageLoadingFallback } from '../components/LoadingSkeletons'
+import { PushNotificationsControl } from '../components/PushNotificationsControl'
 import { listRange, startOfWeekYmd } from '../data/calendarRange'
 import { addCalendarDays, todayYmdInTimeZone } from '../data/calendarMath'
 import { monthSlotQueryPlan, viennaTodayYmd } from '../data/bookingCalendar'
@@ -146,9 +147,17 @@ const AdminLayoutRoute: React.FunctionComponent = () => {
   }
 
   return (
-    <Suspense fallback={<PageLoadingFallback label={t('admin.loading')} />}>
-      <Outlet />
-    </Suspense>
+    <>
+      <PushNotificationsControl
+        enabled
+        onOpenBookingsClick={() => {
+          void navigate({ to: '/admin' })
+        }}
+      />
+      <Suspense fallback={<PageLoadingFallback label={t('admin.loading')} />}>
+        <Outlet />
+      </Suspense>
+    </>
   )
 }
 

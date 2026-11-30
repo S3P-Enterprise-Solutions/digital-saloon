@@ -710,6 +710,14 @@ export type Messages = {
   'admin.activityLogsAction.admin_reservation_completed': string
   'admin.activityLogsAction.admin_demo_mode_toggled': string
   'admin.activityLogsAction.admin_staff_created': string
+  'push.promptText': string
+  'push.enableButton': string
+  'push.enabling': string
+  'push.later': string
+  'push.active': string
+  'push.blocked': string
+  'push.error': string
+  'push.viewBookings': string
 }
 
 export type MessageKey = keyof Messages
@@ -1509,6 +1517,15 @@ export const de: Messages = {
   'admin.activityLogsAction.admin_reservation_completed': 'Termin abgeschlossen',
   'admin.activityLogsAction.admin_demo_mode_toggled': 'Demo-Modus geändert',
   'admin.activityLogsAction.admin_staff_created': 'Team-Konto erstellt',
+  'push.promptText':
+    'Push-Benachrichtigungen aktivieren, um bei neuen Terminen, Umbuchungen und Stornierungen sofort informiert zu werden.',
+  'push.enableButton': 'Aktivieren',
+  'push.enabling': 'Wird aktiviert…',
+  'push.later': 'Später',
+  'push.active': 'Push aktiv',
+  'push.blocked': 'Push im Browser blockiert',
+  'push.error': 'Push-Benachrichtigungen konnten nicht aktiviert werden.',
+  'push.viewBookings': 'Öffnen',
 }
 
 export const it: Messages = {
@@ -2295,6 +2312,15 @@ export const it: Messages = {
   'admin.activityLogsAction.admin_reservation_completed': 'Appuntamento completato',
   'admin.activityLogsAction.admin_demo_mode_toggled': 'Modalità demo modificata',
   'admin.activityLogsAction.admin_staff_created': 'Account team creato',
+  'push.promptText':
+    'Attiva le notifiche push per ricevere subito un avviso in caso di nuovi appuntamenti, modifiche o cancellazioni.',
+  'push.enableButton': 'Attiva',
+  'push.enabling': 'Attivazione…',
+  'push.later': 'Più tardi',
+  'push.active': 'Notifiche attive',
+  'push.blocked': 'Notifiche bloccate nel browser',
+  'push.error': 'Impossibile attivare le notifiche push.',
+  'push.viewBookings': 'Apri',
 }
 
 export const catalogs: Record<'de' | 'it', Messages> = { de, it }

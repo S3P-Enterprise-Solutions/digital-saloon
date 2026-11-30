@@ -5,6 +5,7 @@ import { Outlet, createRoute, redirect, useNavigate, useRouterState } from '@tan
 import { isEmployeeManagementEnabled } from '../brands/employeeManagement'
 import { useAuth } from '../auth/AuthProvider'
 import { PageLoadingFallback } from '../components/LoadingSkeletons'
+import { PushNotificationsControl } from '../components/PushNotificationsControl'
 import { listRange } from '../data/calendarRange'
 import { todayYmdInTimeZone } from '../data/calendarMath'
 import type { WeeklyDraft } from '../data/openingHoursForm'
@@ -122,6 +123,12 @@ const EmployeeLayoutRoute: React.FunctionComponent = () => {
         })
       }}
     >
+      <PushNotificationsControl
+        enabled
+        onOpenBookingsClick={() => {
+          void navigate({ to: '/employee/bookings' })
+        }}
+      />
       <Suspense fallback={<PageLoadingFallback label={t('employee.loading')} />}>
         <Outlet />
       </Suspense>

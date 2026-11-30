@@ -9,6 +9,7 @@ import {
   type Firestore,
 } from 'firebase/firestore'
 import { connectFunctionsEmulator, getFunctions, type Functions } from 'firebase/functions'
+import type { Messaging } from 'firebase/messaging'
 import type { FirebaseStorage } from 'firebase/storage'
 
 import { demoProjectId, emulatorHost, emulatorPorts, functionsRegion } from './data/emulatorPorts'
@@ -61,6 +62,25 @@ export function getFirebaseStorage(): Promise<FirebaseStorage> {
     })
   }
   return storagePromise
+}
+
+/** Public Web Push VAPID key (Firebase Console -> Cloud Messaging -> Web Push certificates). */
+export const firebaseVapidKey: string = (import.meta.env.VITE_FIREBASE_VAPID_KEY ?? '').trim()
+
+let messagingPromise: Promise<Messaging | null> | null = null
+
+/** Lazily loads Firebase Messaging only for authenticated staff browsers that support Web Push. */
+export function getFirebaseMessaging(): Promise<Messaging | null> {
+  if (!messagingPromise) {
+    messagingPromise = import('firebase/messaging')
+      .then(async ({ getMessaging, isSupported }) => {
+        const supported = await isSupported()
+        if (!supported) return null
+        return getMessaging(firebaseApp)
+      })
+      .catch(() => null)
+  }
+  return messagingPromise
 }
 
 if (usesEmulators) {

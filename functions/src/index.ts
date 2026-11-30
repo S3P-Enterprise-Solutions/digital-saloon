@@ -61,11 +61,14 @@ import {
 } from './googleCalendar/functions'
 import { functionsRegion, getSalonId } from './config'
 import { logActivity } from './logging/activityLog'
+import { registerPushToken, unregisterPushToken } from './notifications/pushTokens'
 
 initializeApp()
 
 export {
   logActivity,
+  registerPushToken,
+  unregisterPushToken,
   getAvailableSlots,
   createReservation,
   createManualReservation,

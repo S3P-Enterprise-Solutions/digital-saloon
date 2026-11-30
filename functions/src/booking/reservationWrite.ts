@@ -61,6 +61,8 @@ export type CreateReservationResult =
       startAt?: string | null
       serviceName?: string
       durationMinutes?: number
+      employeeId?: string | null
+      employeeName?: string | null
       timeZone?: string
       salonName?: string
       salonAddress?: string
@@ -345,6 +347,8 @@ export async function createReservationTransactional(
       startAt: null,
       serviceName,
       durationMinutes,
+      employeeId: requestedEmployee?.id ?? null,
+      employeeName: requestedEmployee?.displayName ?? null,
       timeZone: context.timeZone,
       salonName: context.salonName,
       salonAddress: context.salonAddress,
@@ -378,8 +382,10 @@ export async function createReservationTransactional(
       ? 'CONFIRMED'
       : 'PENDING'
 
+  let resolvedEmployee: ActiveEmployee | null = null
+
   try {
-    await db.runTransaction(async (tx) => {
+    resolvedEmployee = await db.runTransaction(async (tx): Promise<ActiveEmployee | null> => {
       const lockRefs = candidateEmployees.map((emp) =>
         slotLocksCol.doc(lockIdForStart(scheduledStartAt, emp?.id ?? null)),
       )
@@ -494,6 +500,8 @@ export async function createReservationTransactional(
         createdAt,
         updatedAt: createdAt,
       })
+
+      return chosenEmployee
     })
   } catch (error) {
     if (error instanceof Error && error.message === 'UNAVAILABLE') {
@@ -511,6 +519,8 @@ export async function createReservationTransactional(
     startAt: scheduledStartAt.toISOString(),
     serviceName,
     durationMinutes,
+    employeeId: resolvedEmployee?.id ?? null,
+    employeeName: resolvedEmployee?.displayName ?? null,
     timeZone: context.timeZone,
     salonName: context.salonName,
     salonAddress: context.salonAddress,
