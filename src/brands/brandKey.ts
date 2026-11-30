@@ -31,3 +31,10 @@ export const defaultSalonIdByBrand: Record<BrandKey, string> = {
   salon1500: 'salon1500',
   hairboutique: 'hairboutique',
 }
+
+/** Default favicon / push notification icon paths — kept here so `data/` need not import brand modules. */
+export const defaultFaviconByBrand: Record<BrandKey, string> = {
+  kimm: '/favicon.svg',
+  salon1500: '/favicon-salon1500.svg',
+  hairboutique: '/favicon-hairboutique.svg',
+}

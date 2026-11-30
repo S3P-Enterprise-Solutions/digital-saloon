@@ -63,15 +63,15 @@ describe('active brand module', () => {
   })
 
   it('all brand modules satisfy the BrandModule contract', async () => {
+    const { defaultFaviconByBrand } = await import('./brandKey')
     const { kimmModule } = await import('./kimm/module')
     const { salon1500Module } = await import('./salon1500/module')
     const { hairboutiqueModule } = await import('./hairboutique/module')
-    assertBrandModuleContract(kimmModule)
-    assertBrandModuleContract(salon1500Module)
-    assertBrandModuleContract(hairboutiqueModule)
-    expect(kimmModule.features).toEqual(expect.any(Object))
-    expect(salon1500Module.features).toEqual(expect.any(Object))
-    expect(hairboutiqueModule.features).toEqual(expect.any(Object))
+    for (const mod of [kimmModule, salon1500Module, hairboutiqueModule]) {
+      assertBrandModuleContract(mod)
+      expect(mod.features).toEqual(expect.any(Object))
+      expect(defaultFaviconByBrand[mod.key]).toBe(mod.shell?.faviconHref ?? '/favicon.svg')
+    }
   })
 
   it('does not leave Task 1 stub home pages behind', async () => {

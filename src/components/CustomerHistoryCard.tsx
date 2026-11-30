@@ -15,7 +15,7 @@ import CheckIcon from '@mui/icons-material/Check'
 import NotesOutlinedIcon from '@mui/icons-material/NotesOutlined'
 
 import type { CustomerContextResponse, CustomerHistoryItem } from '../data/customersApi'
-import { formatViennaDateTime } from '../data/dateFormat'
+import { formatViennaDateTimeOrFallback } from '../data/dateFormat'
 import { rankCustomerHistoryByService } from '../data/serviceSimilarity'
 import { formatBookedTime } from '../data/weekPlanner'
 import { useLocale } from '../i18n'
@@ -131,7 +131,11 @@ export const CustomerHistoryCard: React.FunctionComponent<CustomerHistoryCardPro
           >
             {t('admin.customerContextRecommendation', {
               service: recLabel,
-              date: formatViennaDateTime(rec.item.startAt, intlLocale),
+              date: formatViennaDateTimeOrFallback(
+                rec.item.startAt,
+                t('manage.unscheduledDate'),
+                intlLocale,
+              ),
               duration: formatBookedTime(recDuration),
             })}
           </Alert>
@@ -184,7 +188,11 @@ export const CustomerHistoryCard: React.FunctionComponent<CustomerHistoryCardPro
                         color="text.secondary"
                         sx={{ display: 'block' }}
                       >
-                        {formatViennaDateTime(item.startAt, intlLocale)}
+                        {formatViennaDateTimeOrFallback(
+                          item.startAt,
+                          t('manage.unscheduledDate'),
+                          intlLocale,
+                        )}
                         {item.durationMinutes > 0
                           ? ` · ${formatBookedTime(item.durationMinutes)}`
                           : ''}

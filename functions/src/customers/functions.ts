@@ -60,8 +60,8 @@ export type CustomerHistoryItem =
       kind: 'reservation'
       id: string
       reservationId: string
-      startAt: string
-      endAt: string
+      startAt: string | null
+      endAt: string | null
       durationMinutes: number
       serviceIds: string[]
       serviceName: string
@@ -83,7 +83,34 @@ export type CustomerHistoryItem =
       employeeId: string | null
     }
 
-function minutesBetween(startAt: string, endAt: string): number {
+function toValidIsoOrNull(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  return Number.isNaN(new Date(trimmed).getTime()) ? null : trimmed
+}
+
+function toTimestampMs(value: unknown): number {
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (!trimmed) return 0
+    const time = new Date(trimmed).getTime()
+    return Number.isNaN(time) ? 0 : time
+  }
+  if (
+    value !== null &&
+    typeof value === 'object' &&
+    'toMillis' in value &&
+    typeof (value as { toMillis?: unknown }).toMillis === 'function'
+  ) {
+    const ms = (value as { toMillis: () => number }).toMillis()
+    return Number.isFinite(ms) ? ms : 0
+  }
+  return 0
+}
+
+function minutesBetween(startAt: string | null, endAt: string | null): number {
+  if (!startAt || !endAt) return 0
   const diff = new Date(endAt).getTime() - new Date(startAt).getTime()
   if (!Number.isFinite(diff) || diff <= 0) return 0
   return Math.round(diff / 60_000)
@@ -162,7 +189,7 @@ async function loadCustomerHistory(
   ])
 
   const seenResIds = new Set<string>()
-  const history: CustomerHistoryItem[] = []
+  const historyEntries: Array<{ sortTime: number; item: CustomerHistoryItem }> = []
 
   for (const snap of resSnaps) {
     for (const doc of snap.docs) {
@@ -186,31 +213,34 @@ async function loadCustomerHistory(
       )
       if (!matches) continue
 
-      const startAt = String(data.startAt ?? '')
-      const endAt = String(data.endAt ?? '')
+      const startAt = toValidIsoOrNull(data.startAt)
+      const endAt = toValidIsoOrNull(data.endAt)
       const serviceIds = Array.isArray(data.serviceIds)
         ? data.serviceIds.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
         : typeof data.serviceId === 'string' && data.serviceId.trim().length > 0
           ? [data.serviceId.trim()]
           : []
-      history.push({
-        kind: 'reservation',
-        id: `res:${doc.id}`,
-        reservationId: doc.id,
-        startAt,
-        endAt,
-        durationMinutes:
-          typeof data.durationMinutes === 'number'
-            ? data.durationMinutes
-            : minutesBetween(startAt, endAt),
-        serviceIds,
-        serviceName: String(data.serviceName ?? ''),
-        status: String(data.status ?? ''),
-        employeeName: typeof data.employeeName === 'string' ? data.employeeName : null,
-        phone: typeof data.phone === 'string' && data.phone.trim() ? data.phone.trim() : null,
-        email: typeof data.email === 'string' && data.email.trim() ? data.email.trim() : null,
-        notes: typeof data.notes === 'string' ? data.notes : null,
-        internalNote: typeof data.internalNote === 'string' ? data.internalNote : null,
+      historyEntries.push({
+        sortTime: startAt ? toTimestampMs(startAt) : toTimestampMs(data.createdAt),
+        item: {
+          kind: 'reservation',
+          id: `res:${doc.id}`,
+          reservationId: doc.id,
+          startAt,
+          endAt,
+          durationMinutes:
+            typeof data.durationMinutes === 'number'
+              ? data.durationMinutes
+              : minutesBetween(startAt, endAt),
+          serviceIds,
+          serviceName: String(data.serviceName ?? ''),
+          status: String(data.status ?? ''),
+          employeeName: typeof data.employeeName === 'string' ? data.employeeName : null,
+          phone: typeof data.phone === 'string' && data.phone.trim() ? data.phone.trim() : null,
+          email: typeof data.email === 'string' && data.email.trim() ? data.email.trim() : null,
+          notes: typeof data.notes === 'string' ? data.notes : null,
+          internalNote: typeof data.internalNote === 'string' ? data.internalNote : null,
+        },
       })
     }
   }
@@ -227,23 +257,27 @@ async function loadCustomerHistory(
       const title = typeof data.title === 'string' ? data.title : ''
       if (!doesCalendarTitleMatchCustomer(title, target.firstName, target.lastName)) continue
 
-      const startAt = String(data.startAt ?? '')
-      const endAt = String(data.endAt ?? '')
-      history.push({
-        kind: 'googleCalendar',
-        id: `gcal:${doc.id}`,
-        startAt,
-        endAt,
-        durationMinutes: minutesBetween(startAt, endAt),
-        title,
-        description: typeof data.description === 'string' ? data.description : null,
-        employeeId: typeof data.employeeId === 'string' ? data.employeeId : null,
+      const startAt = toValidIsoOrNull(data.startAt)
+      const endAt = toValidIsoOrNull(data.endAt)
+      if (!startAt || !endAt) continue
+      historyEntries.push({
+        sortTime: toTimestampMs(startAt),
+        item: {
+          kind: 'googleCalendar',
+          id: `gcal:${doc.id}`,
+          startAt,
+          endAt,
+          durationMinutes: minutesBetween(startAt, endAt),
+          title,
+          description: typeof data.description === 'string' ? data.description : null,
+          employeeId: typeof data.employeeId === 'string' ? data.employeeId : null,
+        },
       })
     }
   }
 
-  history.sort((a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime())
-  return history.slice(0, MAX_HISTORY_ITEMS)
+  historyEntries.sort((a, b) => b.sortTime - a.sortTime)
+  return historyEntries.slice(0, MAX_HISTORY_ITEMS).map((entry) => entry.item)
 }
 
 export const getCustomerDetail = onCall({ region: functionsRegion }, async (request) => {

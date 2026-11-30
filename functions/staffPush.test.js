@@ -11,6 +11,7 @@ import {
   dedupePushTargets,
   extractStaleTokenDocIds,
   isEmulatorEnvironment,
+  resolveNotificationIcon,
   resolveRecipientUids,
   resolveWebPushFcmLink,
 } from './lib/notifications/sendStaffPush.js'
@@ -147,4 +148,11 @@ test('resolveWebPushFcmLink requires an absolute HTTPS PUBLIC_APP_URL', () => {
   assert.equal(resolveWebPushFcmLink('http://127.0.0.1:3100', '/admin'), null)
   assert.equal(resolveWebPushFcmLink('', '/admin'), null)
   assert.equal(resolveWebPushFcmLink(undefined, '/admin'), null)
+})
+
+test('resolveNotificationIcon maps each salonId to its brand icon', () => {
+  assert.equal(resolveNotificationIcon('salon1500'), '/favicon-salon1500.svg')
+  assert.equal(resolveNotificationIcon('hairboutique'), '/favicon-hairboutique.svg')
+  assert.equal(resolveNotificationIcon('pilot'), '/favicon.svg')
+  assert.equal(resolveNotificationIcon('unknown'), '/favicon.svg')
 })

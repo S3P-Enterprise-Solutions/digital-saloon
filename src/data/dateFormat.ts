@@ -1,5 +1,10 @@
 const vienna = 'Europe/Vienna'
 
+export function isValidDateString(iso: string | null | undefined): iso is string {
+  if (!iso || !iso.trim()) return false
+  return !Number.isNaN(new Date(iso).getTime())
+}
+
 export function formatViennaDateTime(iso: string, locale = 'de-AT'): string {
   return new Intl.DateTimeFormat(locale, {
     timeZone: vienna,
@@ -10,6 +15,15 @@ export function formatViennaDateTime(iso: string, locale = 'de-AT'): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(iso))
+}
+
+export function formatViennaDateTimeOrFallback(
+  iso: string | null | undefined,
+  fallback: string,
+  locale = 'de-AT',
+): string {
+  if (!isValidDateString(iso)) return fallback
+  return formatViennaDateTime(iso, locale)
 }
 
 export function formatViennaTime(iso: string, locale = 'de-AT'): string {

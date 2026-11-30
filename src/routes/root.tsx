@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { AppShell, type AdminNavItem } from '../components/AppShell'
 import { PageLoadingFallback } from '../components/LoadingSkeletons'
 import { getAppMode } from './appMode'
+import { useAdminPendingReservations } from '../hooks/useAdminPendingReservations'
 import { isConstrainedNetworkNow } from '../hooks/useNetworkStatus'
 import { usePageViewLogger } from '../hooks/usePageViewLogger'
 import { usePublicQueryPersistence } from '../hooks/usePublicQueryPersistence'
@@ -39,7 +40,12 @@ const RootRoute: React.FunctionComponent = () => {
   const appMode = getAppMode()
   const { user, isOperator } = useAuth()
   const profile = useUserProfile(appMode !== 'customer' && !isOperator && user ? user.uid : null)
+  const isStaff =
+    appMode !== 'customer' &&
+    user !== null &&
+    (isOperator || profile.data?.role === 'admin' || profile.data?.role === 'employee')
   const isEmployee = !isOperator && profile.data?.role === 'employee'
+  const pendingReservations = useAdminPendingReservations(isStaff)
   const staffEmail =
     appMode === 'customer'
       ? null
@@ -66,6 +72,7 @@ const RootRoute: React.FunctionComponent = () => {
       email={staffEmail}
       appMode={appMode}
       activeAdminNav={activeAdminNavOf(pathname)}
+      pendingCount={pendingReservations.pending?.length}
       isNavigating={isNavigating}
       onBookPrefetch={handleBookPrefetch}
       contentWidth={

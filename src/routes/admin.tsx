@@ -12,6 +12,7 @@ import { getAppMode } from './appMode'
 import { listRange, startOfWeekYmd } from '../data/calendarRange'
 import { addCalendarDays, todayYmdInTimeZone } from '../data/calendarMath'
 import { monthSlotQueryPlan, viennaTodayYmd } from '../data/bookingCalendar'
+import { isValidDateString } from '../data/dateFormat'
 import { optionalSearchParam } from '../data/schemas'
 import { uploadHomepageImage } from '../data/homepageConfig'
 import { parseSelectedServiceIds, serializeServiceIds } from '../data/serviceSelection'
@@ -671,13 +672,14 @@ export const adminManualRoute = createRoute({
         reservation.serviceIds && reservation.serviceIds.length > 0
           ? reservation.serviceIds
           : [reservation.serviceId]
-      const date = reservation.startAt ? viennaYmdOfIso(reservation.startAt) : undefined
-      const time = reservation.startAt
+      const validStartAt = isValidDateString(reservation.startAt) ? reservation.startAt : null
+      const date = validStartAt ? viennaYmdOfIso(validStartAt) : undefined
+      const time = validStartAt
         ? new Intl.DateTimeFormat('de-AT', {
             timeZone: 'Europe/Vienna',
             hour: '2-digit',
             minute: '2-digit',
-          }).format(new Date(reservation.startAt))
+          }).format(new Date(validStartAt))
         : undefined
       void navigate({
         to: '/admin/manual',

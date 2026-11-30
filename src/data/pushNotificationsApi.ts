@@ -1,5 +1,6 @@
 import { httpsCallable } from 'firebase/functions'
 
+import { defaultFaviconByBrand, getActiveBrandKey } from '../brands/brandKey'
 import {
   firebaseFunctions,
   firebaseVapidKey,
@@ -68,6 +69,11 @@ export async function unregisterPushTokenCallable(token: string): Promise<void> 
   await callable({ token })
 }
 
+export function pushServiceWorkerUrl(brandKey = getActiveBrandKey()): string {
+  const icon = defaultFaviconByBrand[brandKey]
+  return `/firebase-messaging-sw.js?icon=${encodeURIComponent(icon)}`
+}
+
 /**
  * Registers the service worker, obtains an FCM Web Push token, and saves it on the server.
  * Caller must ensure `Notification.permission === 'granted'`.
@@ -79,7 +85,7 @@ export async function syncCurrentPushToken(locale: Locale): Promise<string | nul
   const messaging = await getFirebaseMessaging()
   if (!messaging) return null
 
-  const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
+  const registration = await navigator.serviceWorker.register(pushServiceWorkerUrl(), {
     scope: '/',
   })
   const { getToken } = await import('firebase/messaging')

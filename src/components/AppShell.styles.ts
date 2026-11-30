@@ -112,6 +112,23 @@ export const NavIconButton = styled(IconButton)(({ theme }) => ({
   '&[aria-current="page"]': { borderBottomColor: brand.orange },
 }))
 
+export const PendingCountBadge = styled('span')(({ theme }) => ({
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  minWidth: 20,
+  height: 20,
+  padding: theme.spacing(0, 0.75),
+  marginLeft: theme.spacing(0.75),
+  borderRadius: 999,
+  backgroundColor: theme.palette.error.main,
+  color: theme.palette.common.white,
+  fontSize: '0.75rem',
+  fontWeight: 700,
+  lineHeight: 1,
+  fontVariantNumeric: 'tabular-nums',
+}))
+
 export const FooterLink = styled('button')({
   padding: 0,
   border: 0,

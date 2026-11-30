@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseServiceWorkerPushMessage } from './pushNotificationsApi'
+import { parseServiceWorkerPushMessage, pushServiceWorkerUrl } from './pushNotificationsApi'
+
+describe('pushServiceWorkerUrl', () => {
+  it('encodes the brand-specific favicon path for the service worker', () => {
+    expect(pushServiceWorkerUrl('kimm')).toBe('/firebase-messaging-sw.js?icon=%2Ffavicon.svg')
+    expect(pushServiceWorkerUrl('salon1500')).toBe(
+      '/firebase-messaging-sw.js?icon=%2Ffavicon-salon1500.svg',
+    )
+    expect(pushServiceWorkerUrl('hairboutique')).toBe(
+      '/firebase-messaging-sw.js?icon=%2Ffavicon-hairboutique.svg',
+    )
+  })
+})
 
 describe('parseServiceWorkerPushMessage', () => {
   it('parses a valid staff push message payload', () => {

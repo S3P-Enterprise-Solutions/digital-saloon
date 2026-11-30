@@ -162,6 +162,16 @@ export function dedupePushTargets(targets: readonly StaffPushTarget[]): StaffPus
  * Returns null when `PUBLIC_APP_URL` is unset or non-HTTPS; the service worker still
  * resolves relative `data.link` against `self.location.origin` on notification click.
  */
+/** Keep in sync with `defaultFaviconByBrand` / `defaultSalonIdByBrand` in `src/brands/brandKey.ts`. */
+const NOTIFICATION_ICON_BY_SALON_ID: Record<string, string> = {
+  salon1500: '/favicon-salon1500.svg',
+  hairboutique: '/favicon-hairboutique.svg',
+}
+
+export function resolveNotificationIcon(salonId: string): string {
+  return NOTIFICATION_ICON_BY_SALON_ID[salonId] ?? '/favicon.svg'
+}
+
 export function resolveWebPushFcmLink(
   publicBaseUrl: string | undefined,
   relativeLink: string,
@@ -227,6 +237,8 @@ export async function sendStaffPushNotifications(
     return { attempted: 0, sent: 0, pruned: 0, simulated: false }
   }
 
+  const icon = resolveNotificationIcon(salonId)
+
   const built = targets.map((target) => {
     const content = buildStaffPushMessage(input, target)
     const fcmLink = resolveWebPushFcmLink(env.PUBLIC_APP_URL, content.link)
@@ -242,6 +254,7 @@ export async function sendStaffPushNotifications(
         title: content.title,
         body: content.body,
         link: content.link,
+        icon,
       },
       ...(fcmLink
         ? {

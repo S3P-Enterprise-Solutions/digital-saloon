@@ -4,6 +4,10 @@
  * Handles background OS notifications, foreground client forwarding, and click deep-links.
  */
 
+function isSafeIconPath(value) {
+  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//')
+}
+
 self.addEventListener('push', (event) => {
   if (!event.data) return
 
@@ -21,6 +25,12 @@ self.addEventListener('push', (event) => {
   const title = data.title || notification.title || 'SalonFlow'
   const body = data.body || notification.body || ''
   const link = data.link || fcmOptions.link || '/admin'
+  const swIcon = new URL(self.location.href).searchParams.get('icon')
+  const icon =
+    (isSafeIconPath(data.icon) ? data.icon : null) ||
+    (isSafeIconPath(notification.icon) ? notification.icon : null) ||
+    (isSafeIconPath(swIcon) ? swIcon : null) ||
+    '/favicon.svg'
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
@@ -41,7 +51,7 @@ self.addEventListener('push', (event) => {
 
       return self.registration.showNotification(title, {
         body,
-        icon: '/favicon.svg',
+        icon,
         tag: data.reservationId ? `reservation-${data.reservationId}` : undefined,
         data: { link },
       })
