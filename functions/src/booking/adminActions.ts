@@ -1,7 +1,7 @@
 import { getFirestore } from 'firebase-admin/firestore'
 import { HttpsError, onCall } from 'firebase-functions/v2/https'
 
-import { assertAdmin } from '../authz'
+import { assertStaff } from '../authz'
 import { functionsRegion, getSalonId } from '../config'
 import { linkReservationToCustomer } from '../customers/store'
 import { isObject } from '../schemas'
@@ -45,7 +45,7 @@ function viewOf(snap: { id: string; data: () => Record<string, unknown> | undefi
 }
 
 export const confirmReservation = onCall({ region: functionsRegion }, async (request) => {
-  await assertAdmin(request)
+  await assertStaff(request)
   if (!isObject(request.data)) throw new HttpsError('invalid-argument', 'Invalid payload.')
   const reservationId = requireReservationId(request.data)
   const { db, ref, snap } = await loadReservation(reservationId)
@@ -81,7 +81,7 @@ export const confirmReservation = onCall({ region: functionsRegion }, async (req
 })
 
 export const declineReservation = onCall({ region: functionsRegion }, async (request) => {
-  await assertAdmin(request)
+  await assertStaff(request)
   if (!isObject(request.data)) throw new HttpsError('invalid-argument', 'Invalid payload.')
   if (request.data.confirmed !== true) {
     throw new HttpsError('invalid-argument', 'Decline must be confirmed.')
@@ -134,7 +134,7 @@ export const declineReservation = onCall({ region: functionsRegion }, async (req
 })
 
 export const adminCancelReservation = onCall({ region: functionsRegion }, async (request) => {
-  await assertAdmin(request)
+  await assertStaff(request)
   if (!isObject(request.data)) throw new HttpsError('invalid-argument', 'Invalid payload.')
   const reservationId = requireReservationId(request.data)
   const { db, salonId, ref, snap } = await loadReservation(reservationId)
@@ -189,7 +189,7 @@ export const adminCancelReservation = onCall({ region: functionsRegion }, async 
 })
 
 export const completeReservation = onCall({ region: functionsRegion }, async (request) => {
-  await assertAdmin(request)
+  await assertStaff(request)
   if (!isObject(request.data)) throw new HttpsError('invalid-argument', 'Invalid payload.')
   const reservationId = requireReservationId(request.data)
   const { ref, snap } = await loadReservation(reservationId)
@@ -246,7 +246,7 @@ function resolveAdminServiceIds(data: Record<string, unknown>): {
 }
 
 export const adminUpdateReservation = onCall({ region: functionsRegion }, async (request) => {
-  await assertAdmin(request)
+  await assertStaff(request)
   if (!isObject(request.data)) throw new HttpsError('invalid-argument', 'Invalid payload.')
 
   const reservationId = requireReservationId(request.data)

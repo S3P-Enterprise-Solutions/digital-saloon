@@ -1,6 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https'
 
-import { assertAdmin } from '../authz'
+import { assertStaff } from '../authz'
 import { functionsRegion, getSalonId } from '../config'
 import { isObject } from '../schemas'
 import { findReservationByManagementToken } from './findByToken'
@@ -39,7 +39,7 @@ export const getAvailableSlots = onCall({ region: functionsRegion }, async (requ
 
   let enforceAdvanceRestrictions = true
   if (data.enforceAdvanceRestrictions === false) {
-    await assertAdmin(request)
+    await assertStaff(request)
     enforceAdvanceRestrictions = false
   }
 
@@ -89,13 +89,13 @@ export const getAvailableSlots = onCall({ region: functionsRegion }, async (requ
     typeof data.excludeReservationId === 'string' &&
     data.excludeReservationId.trim().length > 0
   ) {
-    await assertAdmin(request)
+    await assertStaff(request)
     excludeReservationId = data.excludeReservationId.trim()
   }
 
   let durationMinutesOverride: number | null = null
   if (data.durationMinutesOverride !== undefined && data.durationMinutesOverride !== null) {
-    await assertAdmin(request)
+    await assertStaff(request)
     const parsed = parseDurationOverride(data.durationMinutesOverride)
     if (parsed === null) {
       throw new HttpsError(

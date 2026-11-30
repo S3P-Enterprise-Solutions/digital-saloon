@@ -8,7 +8,20 @@ import {
   filterBookableProjections,
   isBookableEmployeeRecord,
   toBookableProjection,
+  validateEmployeeRole,
 } from './lib/admin/employees.js'
+
+test('validateEmployeeRole accepts admin and employee and rejects others', () => {
+  assert.equal(validateEmployeeRole('admin'), 'admin')
+  assert.equal(validateEmployeeRole('employee'), 'employee')
+  assert.throws(
+    () => validateEmployeeRole('operator'),
+    (error) => {
+      assert.equal(error.code, 'invalid-argument')
+      return true
+    },
+  )
+})
 
 test('assertCanSetEmployeeBookable rejects active true when authDisabled', () => {
   assert.throws(

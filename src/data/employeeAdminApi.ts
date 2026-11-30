@@ -36,6 +36,11 @@ export type SetEmployeePasswordInput = {
   password: string
 }
 
+export type SetEmployeeRoleInput = {
+  employeeUid: string
+  role: 'admin' | 'employee'
+}
+
 export type SoftRemoveEmployeeInput = {
   employeeUid: string
 }
@@ -100,6 +105,14 @@ export async function callSetEmployeePassword(input: SetEmployeePasswordInput): 
   const fn = httpsCallable<SetEmployeePasswordInput, { ok: true }>(
     firebaseFunctions,
     'setEmployeePassword',
+  )
+  await fn(input)
+}
+
+export async function callSetEmployeeRole(input: SetEmployeeRoleInput): Promise<void> {
+  const fn = httpsCallable<SetEmployeeRoleInput, { ok: true; role: 'admin' | 'employee' }>(
+    firebaseFunctions,
+    'setEmployeeRole',
   )
   await fn(input)
 }

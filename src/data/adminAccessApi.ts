@@ -32,18 +32,21 @@ export type NewAccountInput = {
 }
 
 export type EmployeeAccountMode = 'invite' | 'password'
+export type StaffAccountRole = 'employee' | 'admin'
 
 export type EmployeeAccountInput =
   | {
       mode: 'invite'
       email: string
       displayName: string
+      role?: StaffAccountRole
     }
   | {
       mode: 'password'
       email: string
       displayName: string
       password: string
+      role?: StaffAccountRole
     }
 
 export type CreateEmployeeAccountResult = {

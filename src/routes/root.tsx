@@ -10,6 +10,7 @@ import { usePageViewLogger } from '../hooks/usePageViewLogger'
 import { usePublicQueryPersistence } from '../hooks/usePublicQueryPersistence'
 import { useSignOut } from '../hooks/useSignOut'
 import { useSalon } from '../hooks/useSalon'
+import { useUserProfile } from '../hooks/useUserProfile'
 import { useLocale } from '../i18n'
 
 const settingsPaths = [
@@ -23,7 +24,9 @@ const settingsPaths = [
 ]
 
 function activeAdminNavOf(pathname: string): AdminNavItem | null {
-  if (settingsPaths.some((path) => pathname.startsWith(path))) return 'settings'
+  if (pathname.startsWith('/employee') || settingsPaths.some((path) => pathname.startsWith(path))) {
+    return 'settings'
+  }
   if (pathname.startsWith('/admin/customers')) return 'customers'
   if (pathname.startsWith('/admin/pending')) return 'pending'
   if (pathname.startsWith('/admin')) return 'calendar'
@@ -33,6 +36,8 @@ function activeAdminNavOf(pathname: string): AdminNavItem | null {
 const RootRoute: React.FunctionComponent = () => {
   usePublicQueryPersistence()
   const { user, isOperator } = useAuth()
+  const profile = useUserProfile(!isOperator && user ? user.uid : null)
+  const isEmployee = !isOperator && profile.data?.role === 'employee'
   const { t } = useLocale()
   const navigate = useNavigate()
   const signOut = useSignOut()
@@ -87,7 +92,7 @@ const RootRoute: React.FunctionComponent = () => {
         void navigate({ to: '/admin/customers', search: { q: undefined } })
       }}
       onAdminSettingsClick={() => {
-        void navigate({ to: '/admin/settings' })
+        void navigate({ to: isEmployee ? '/employee' : '/admin/settings' })
       }}
       onSignOutClick={() => {
         // Leave admin pages first (their auth guard would race us to /login), but not for

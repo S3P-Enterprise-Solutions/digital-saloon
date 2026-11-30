@@ -1,6 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https'
 
-import { assertAdmin } from '../authz'
+import { assertStaff } from '../authz'
 import { functionsRegion, getSalonId } from '../config'
 import { linkReservationToCustomer } from '../customers/store'
 import { isObject } from '../schemas'
@@ -202,7 +202,7 @@ export const createReservation = onCall({ region: functionsRegion }, async (requ
 })
 
 export const createManualReservation = onCall({ region: functionsRegion }, async (request) => {
-  await assertAdmin(request)
+  await assertStaff(request)
 
   const data = request.data
   if (!isObject(data)) {
