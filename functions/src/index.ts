@@ -52,6 +52,7 @@ import {
 } from './customers/functions'
 import {
   connectGoogleCalendar,
+  deleteGoogleCalendarEvent,
   disconnectGoogleCalendar,
   getGoogleCalendarStatus,
   googleCalendarWebhook,
@@ -116,6 +117,7 @@ export {
   importGoogleCalendarHistory,
   listBlockedSlotsInRange,
   setBlockedSlotPrivacy,
+  deleteGoogleCalendarEvent,
   disconnectGoogleCalendar,
   googleCalendarWebhook,
   syncGoogleCalendarSchedule,

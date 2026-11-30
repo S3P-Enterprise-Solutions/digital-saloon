@@ -33,33 +33,23 @@ test.describe('admin @smoke', () => {
     await signInAsDemo(page)
     await page.goto('/admin/manual')
 
+    await expect(page.getByRole('button', { name: de['book.continueToDate'] })).toHaveCount(0)
+
     await page.getByRole('button', { name: /^Herrenhaarschnitt/ }).click()
     await page.getByRole('button', { name: /^Kinderhaarschnitt/ }).click()
 
+    const continueButton = page.getByRole('button', { name: de['book.continueToDate'] })
+    await expect(continueButton).toBeVisible()
+    await continueButton.click()
+
     const dateSection = page.locator('[aria-labelledby="admin-manual-date"]')
-    const dayButtons = dateSection.locator('button').filter({ hasText: /^\d{2}$/ })
+    await expect(dateSection).toBeVisible()
+    await expect(dateSection.getByRole('progressbar')).toHaveCount(0, { timeout: 15_000 })
 
-    const findEnabledDayIndex = async (): Promise<number> => {
-      const count = await dayButtons.count()
-      for (let index = 0; index < count; index += 1) {
-        if (await dayButtons.nth(index).isEnabled()) return index
-      }
-      return -1
-    }
-
-    let enabledIndex = -1
-    for (let monthOffset = 0; monthOffset < 3; monthOffset += 1) {
-      await expect(dateSection.getByRole('progressbar')).toHaveCount(0, { timeout: 15_000 })
-      enabledIndex = await findEnabledDayIndex()
-      if (enabledIndex >= 0) break
-      await dateSection.getByRole('button', { name: de['book.monthNext'] }).click()
-    }
-    expect(enabledIndex).toBeGreaterThanOrEqual(0)
-
-    await dayButtons.nth(enabledIndex).click()
-    const slot = page.getByRole('button', { name: /^\d{2}:\d{2}/ }).first()
-    await expect(slot).toBeVisible({ timeout: 8_000 })
-    await slot.click()
+    // The first free date and slot are automatically selected upon entering step 2.
+    const firstSlot = page.getByRole('button', { name: /^\d{2}:\d{2}/ }).first()
+    await expect(firstSlot).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText(de['admin.nextFreeSlotHint'])).toBeVisible()
 
     await page.getByLabel('Vorname').fill('Telefon')
     await page.getByLabel('Nachname').fill('Kunde')

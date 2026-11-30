@@ -639,6 +639,10 @@ export type Messages = {
   'admin.googleCalendarEventDescription': string
   'admin.googleCalendarEventDuration': string
   'admin.googleCalendarClose': string
+  'admin.googleCalendarDelete': string
+  'admin.googleCalendarDeleteConfirm': string
+  'admin.googleCalendarDeleteConfirmAction': string
+  'admin.googleCalendarDeleteFailed': string
   'admin.reservationsFilterAll': string
   'admin.reservationsFilterSalonFlow': string
   'admin.reservationsFilterGoogle': string
@@ -1475,6 +1479,11 @@ export const de: Messages = {
   'admin.googleCalendarEventDescription': 'Notizen',
   'admin.googleCalendarEventDuration': 'Dauer: {duration}',
   'admin.googleCalendarClose': 'Schließen',
+  'admin.googleCalendarDelete': 'Termin löschen',
+  'admin.googleCalendarDeleteConfirm':
+    'Diesen Termin dauerhaft aus Google Kalender löschen? Diese Aktion kann nicht rückgängig gemacht werden.',
+  'admin.googleCalendarDeleteConfirmAction': 'Ja, löschen',
+  'admin.googleCalendarDeleteFailed': 'Google Kalender-Termin konnte nicht gelöscht werden.',
   'admin.reservationsFilterAll': 'Alle',
   'admin.reservationsFilterSalonFlow': 'SalonFlow',
   'admin.reservationsFilterGoogle': 'Google Kalender',
@@ -2307,6 +2316,11 @@ export const it: Messages = {
   'admin.googleCalendarEventDescription': 'Note',
   'admin.googleCalendarEventDuration': 'Durata: {duration}',
   'admin.googleCalendarClose': 'Chiudi',
+  'admin.googleCalendarDelete': 'Elimina appuntamento',
+  'admin.googleCalendarDeleteConfirm':
+    'Eliminare definitivamente questo appuntamento da Google Calendar? Questa azione non può essere annullata.',
+  'admin.googleCalendarDeleteConfirmAction': 'Sì, elimina',
+  'admin.googleCalendarDeleteFailed': 'Impossibile eliminare l’appuntamento da Google Calendar.',
   'admin.reservationsFilterAll': 'Tutti',
   'admin.reservationsFilterSalonFlow': 'SalonFlow',
   'admin.reservationsFilterGoogle': 'Google Calendar',

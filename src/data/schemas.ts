@@ -175,6 +175,7 @@ export const blockedSlotSchema = v.object({
   privateOverride: v.optional(v.nullable(v.boolean())),
   redacted: v.optional(v.boolean()),
   canTogglePrivacy: v.optional(v.boolean()),
+  canDelete: v.optional(v.boolean()),
   allDay: v.optional(v.boolean()),
   updatedAt: v.optional(v.string()),
 })

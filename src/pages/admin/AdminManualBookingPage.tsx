@@ -1,5 +1,5 @@
 import type * as React from 'react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   Autocomplete,
@@ -18,7 +18,7 @@ import {
 import { BookingMonthCalendar } from '../../components/BookingMonthCalendar'
 import { CustomerHistoryCard } from '../../components/CustomerHistoryCard'
 import type { AvailableSlotDto } from '../../data/bookingApi'
-import { slotsByDate, viennaTodayYmd } from '../../data/bookingCalendar'
+import { addMonths, slotsByDate, viennaTodayYmd } from '../../data/bookingCalendar'
 import type { CustomerContextResponse, CustomerHistoryItem } from '../../data/customersApi'
 import { formatViennaTime } from '../../data/dateFormat'
 import type { EmployeeWithId } from '../../data/employees'
@@ -48,6 +48,8 @@ export type AdminManualBookingInitialCustomer = {
 
 export type AdminManualBookingPageProps = {
   mode: 'create' | 'edit'
+  /** Two-step flow in create mode: step 1 picks services, step 2 picks date/time and customer. */
+  step?: 1 | 2
   /** True when assigning date, time, and final duration to an unscheduled customer request. */
   isSchedulingRequest?: boolean
   /** Wishes and notes submitted by the customer (shown as reference while scheduling). */
@@ -84,6 +86,8 @@ export type AdminManualBookingPageProps = {
   isSubmitting: boolean
   submitError: string | null
   onBackClick: () => void
+  onContinueToDate?: () => void
+  onBackToServices?: () => void
   onToggleService: (serviceId: string) => void
   onSetServices?: (serviceIds: string[]) => void
   onMonthAnchorChange: (anchorYmd: string) => void
@@ -103,6 +107,7 @@ export type AdminManualBookingPageProps = {
 
 export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingPageProps> = ({
   mode,
+  step = mode === 'edit' ? 2 : 1,
   isSchedulingRequest = false,
   customerNotes = null,
   services,
@@ -130,6 +135,8 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
   isSubmitting,
   submitError,
   onBackClick,
+  onContinueToDate,
+  onBackToServices,
   onToggleService,
   onSetServices,
   onMonthAnchorChange,
@@ -201,10 +208,69 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
   }
   const pricesVisible = arePricesVisible()
   const todayYmd = viennaTodayYmd()
+  const monthSlotsByDate = useMemo(() => slotsByDate(monthSlots ?? []), [monthSlots])
   const availableDates = useMemo(
-    () => (selectedServiceIds.length > 0 ? new Set(slotsByDate(monthSlots ?? []).keys()) : null),
-    [selectedServiceIds, monthSlots],
+    () => (selectedServiceIds.length > 0 ? new Set(monthSlotsByDate.keys()) : null),
+    [selectedServiceIds, monthSlotsByDate],
   )
+
+  const isTwoStepCreate = mode === 'create'
+  const showServicesStep = !isTwoStepCreate || step === 1
+  const showBookingStep = !isTwoStepCreate || step === 2
+
+  const autoSelectContextKey = `${step}|${selectedServiceIds.join(',')}|${selectedEmployeeId ?? ''}|${durationMinutesOverride ?? ''}`
+  const lastAutoSelectKeyRef = useRef(autoSelectContextKey)
+  const manualMonthNavRef = useRef(false)
+  const autoAdvanceRemainingRef = useRef(2)
+
+  useEffect(() => {
+    if (lastAutoSelectKeyRef.current !== autoSelectContextKey) {
+      lastAutoSelectKeyRef.current = autoSelectContextKey
+      manualMonthNavRef.current = false
+      autoAdvanceRemainingRef.current = 2
+    }
+
+    if (
+      !isTwoStepCreate ||
+      step !== 2 ||
+      selectedServiceIds.length === 0 ||
+      selectedDate !== null ||
+      monthSlotsLoading ||
+      monthSlotsError ||
+      monthSlots === undefined
+    ) {
+      return
+    }
+
+    const earliestDate =
+      Array.from(monthSlotsByDate.keys())
+        .sort()
+        .find((ymd) => ymd >= todayYmd && (monthSlotsByDate.get(ymd)?.length ?? 0) > 0) ?? null
+
+    if (earliestDate) {
+      onDateChange(earliestDate)
+      return
+    }
+
+    if (!manualMonthNavRef.current && autoAdvanceRemainingRef.current > 0) {
+      autoAdvanceRemainingRef.current -= 1
+      onMonthAnchorChange(addMonths(monthAnchorYmd, 1))
+    }
+  }, [
+    autoSelectContextKey,
+    isTwoStepCreate,
+    step,
+    selectedServiceIds.length,
+    selectedDate,
+    monthSlotsLoading,
+    monthSlotsError,
+    monthSlots,
+    monthSlotsByDate,
+    todayYmd,
+    monthAnchorYmd,
+    onDateChange,
+    onMonthAnchorChange,
+  ])
 
   const handleSelectHistoryItem = (item: CustomerHistoryItem) => {
     setSelectedHistoryItemId(item.id)
@@ -248,8 +314,86 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
     if (nextEmail !== email.trim()) setEmail(nextEmail)
   }
 
+  const durationOverrideControls =
+    onDurationOverrideChange && selectedServiceIds.length > 0 ? (
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+        <Button
+          size="small"
+          variant="outlined"
+          disabled={effectiveDurationMinutes <= MIN_MANUAL_DURATION_MINUTES}
+          onClick={() => {
+            setStartAt(null)
+            setDurationDraft(null)
+            onDurationOverrideChange(
+              Math.max(MIN_MANUAL_DURATION_MINUTES, effectiveDurationMinutes - 15),
+            )
+          }}
+        >
+          -15 min
+        </Button>
+        <TextField
+          label={t('admin.durationOverrideLabel')}
+          type="text"
+          size="small"
+          value={durationInputValue}
+          error={durationDraftOutOfRange}
+          onChange={(event) => {
+            const raw = event.target.value
+            if (!/^\d*$/.test(raw)) return
+            setDurationDraft(raw)
+            const parsed = parseDurationMinutes(raw)
+            if (parsed !== null) {
+              setStartAt(null)
+              onDurationOverrideChange(parsed === totalDurationMinutes ? null : parsed)
+            }
+          }}
+          onBlur={() => {
+            if (durationDraft === null) return
+            const clamped = clampDurationMinutes(durationDraft)
+            if (clamped !== null) {
+              if (clamped !== effectiveDurationMinutes) {
+                setStartAt(null)
+              }
+              onDurationOverrideChange(clamped === totalDurationMinutes ? null : clamped)
+            }
+            setDurationDraft(null)
+          }}
+          slotProps={{ htmlInput: { inputMode: 'numeric', pattern: '[0-9]*' } }}
+          sx={{ width: 170 }}
+        />
+        <Button
+          size="small"
+          variant="outlined"
+          disabled={effectiveDurationMinutes >= MAX_MANUAL_DURATION_MINUTES}
+          onClick={() => {
+            setStartAt(null)
+            setDurationDraft(null)
+            onDurationOverrideChange(
+              Math.min(MAX_MANUAL_DURATION_MINUTES, effectiveDurationMinutes + 15),
+            )
+          }}
+        >
+          +15 min
+        </Button>
+        {durationMinutesOverride !== null && durationMinutesOverride !== totalDurationMinutes ? (
+          <Button
+            size="small"
+            onClick={() => {
+              setStartAt(null)
+              setDurationDraft(null)
+              onDurationOverrideChange(null)
+            }}
+          >
+            {t('admin.durationOverrideReset', {
+              duration: formatBookedTime(totalDurationMinutes),
+            })}
+          </Button>
+        ) : null}
+      </Stack>
+    ) : null
+
   return (
-    <Stack spacing={3}>
+    <Stack spacing={3} sx={{ pb: isTwoStepCreate && step === 1 ? 10 : 0 }}>
       <Paper sx={{ p: 3 }}>
         <Typography variant="h1" gutterBottom>
           {isSchedulingRequest
@@ -265,6 +409,11 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
               ? t('admin.editReservationSubtitle')
               : t('admin.manualSubtitle')}
         </Typography>
+        {isTwoStepCreate ? (
+          <Typography variant="body2" color="primary.main" sx={{ fontWeight: 600, mt: 1 }}>
+            {step === 1 ? t('book.step1Title') : t('book.step2Title')}
+          </Typography>
+        ) : null}
         <Button onClick={onBackClick} sx={{ mt: 2 }}>
           {t('admin.back')}
         </Button>
@@ -281,9 +430,43 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
         </Alert>
       ) : null}
 
+      {isTwoStepCreate && step === 2 ? (
+        <Paper sx={{ p: 2 }}>
+          <Stack spacing={1.5}>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={1.5}
+              sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}
+            >
+              <Box>
+                <Typography sx={{ fontWeight: 600 }}>{selectedServiceNames.join(' + ')}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {t('admin.totalDurationFormatted', {
+                    duration: formatBookedTime(effectiveDurationMinutes),
+                  })}
+                </Typography>
+              </Box>
+              {onBackToServices ? (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={() => {
+                    setStartAt(null)
+                    onBackToServices()
+                  }}
+                >
+                  {t('book.backToServices')}
+                </Button>
+              ) : null}
+            </Stack>
+            {durationOverrideControls}
+          </Stack>
+        </Paper>
+      ) : null}
+
       <Paper sx={{ p: 3 }}>
         <Stack spacing={2}>
-          {customers && customers.length > 0 ? (
+          {showBookingStep && customers && customers.length > 0 ? (
             <Autocomplete
               options={customers}
               value={customers.find((c) => c.id === selectedCustomerId) ?? null}
@@ -323,24 +506,26 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
             />
           ) : null}
 
-          <CustomerHistoryCard
-            context={customerContext}
-            loading={customerContextLoading}
-            selectedServiceNames={selectedServiceNames}
-            currentDurationMinutes={effectiveDurationMinutes}
-            selectedHistoryItemId={selectedHistoryItemId}
-            onApplyDuration={
-              onDurationOverrideChange
-                ? (minutes) => {
-                    setStartAt(null)
-                    setDurationDraft(null)
-                    onDurationOverrideChange(minutes)
-                  }
-                : undefined
-            }
-            onSelectHistoryItem={handleSelectHistoryItem}
-            onOpenCustomer={onOpenCustomer}
-          />
+          {showBookingStep || customerContext || customerContextLoading ? (
+            <CustomerHistoryCard
+              context={customerContext}
+              loading={customerContextLoading}
+              selectedServiceNames={selectedServiceNames}
+              currentDurationMinutes={effectiveDurationMinutes}
+              selectedHistoryItemId={selectedHistoryItemId}
+              onApplyDuration={
+                onDurationOverrideChange
+                  ? (minutes) => {
+                      setStartAt(null)
+                      setDurationDraft(null)
+                      onDurationOverrideChange(minutes)
+                    }
+                  : undefined
+              }
+              onSelectHistoryItem={handleSelectHistoryItem}
+              onOpenCustomer={onOpenCustomer}
+            />
+          ) : null}
 
           {unmatchedServiceNotice ? (
             <Alert severity="info" sx={{ py: 0.5 }}>
@@ -348,357 +533,347 @@ export const AdminManualBookingPage: React.FunctionComponent<AdminManualBookingP
             </Alert>
           ) : null}
 
-          <Typography variant="subtitle2">{t('admin.services')}</Typography>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-              gap: 1,
-            }}
-          >
-            {(services ?? []).map((service) => {
-              const selected = selectedServiceIds.includes(service.id)
-              return (
-                <Box
-                  key={service.id}
-                  component="button"
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => {
-                    setStartAt(null)
-                    setDurationDraft(null)
-                    setUnmatchedServiceNotice(false)
-                    onToggleService(service.id)
-                  }}
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 1,
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                    borderRadius: 1.5,
-                    border: '1.5px solid',
-                    borderColor: selected ? 'primary.main' : 'divider',
-                    bgcolor: selected ? brand.stone : 'background.paper',
-                    px: 1.25,
-                    py: 1,
-                    font: 'inherit',
-                    color: 'inherit',
-                    width: '100%',
-                  }}
-                >
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography sx={{ fontWeight: 600, fontSize: '0.9rem', lineHeight: 1.3 }}>
-                      {localizedServiceName(service, locale)}
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ fontSize: '0.8rem', fontVariantNumeric: 'tabular-nums' }}
+          {showServicesStep ? (
+            <>
+              <Typography variant="subtitle2">{t('admin.services')}</Typography>
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+                  gap: 1,
+                }}
+              >
+                {(services ?? []).map((service) => {
+                  const selected = selectedServiceIds.includes(service.id)
+                  return (
+                    <Box
+                      key={service.id}
+                      component="button"
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => {
+                        setStartAt(null)
+                        setDurationDraft(null)
+                        setUnmatchedServiceNotice(false)
+                        onToggleService(service.id)
+                      }}
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 1,
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        borderRadius: 1.5,
+                        border: '1.5px solid',
+                        borderColor: selected ? 'primary.main' : 'divider',
+                        bgcolor: selected ? brand.stone : 'background.paper',
+                        px: 1.25,
+                        py: 1,
+                        font: 'inherit',
+                        color: 'inherit',
+                        width: '100%',
+                      }}
                     >
-                      {t('book.durationMinutes', { minutes: service.durationMinutes })}
-                      {pricesVisible
-                        ? ` · ${formatServicePriceRange(service.priceCents, service.priceMaxCents)}`
-                        : ''}
-                    </Typography>
-                  </Box>
-                  <Checkbox
-                    checked={selected}
-                    tabIndex={-1}
-                    readOnly
-                    aria-hidden
-                    size="small"
-                    sx={{ p: 0.25 }}
-                  />
-                </Box>
-              )
-            })}
-          </Box>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography sx={{ fontWeight: 600, fontSize: '0.9rem', lineHeight: 1.3 }}>
+                          {localizedServiceName(service, locale)}
+                        </Typography>
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{ fontSize: '0.8rem', fontVariantNumeric: 'tabular-nums' }}
+                        >
+                          {t('book.durationMinutes', { minutes: service.durationMinutes })}
+                          {pricesVisible
+                            ? ` · ${formatServicePriceRange(service.priceCents, service.priceMaxCents)}`
+                            : ''}
+                        </Typography>
+                      </Box>
+                      <Checkbox
+                        checked={selected}
+                        tabIndex={-1}
+                        readOnly
+                        aria-hidden
+                        size="small"
+                        sx={{ p: 0.25 }}
+                      />
+                    </Box>
+                  )
+                })}
+              </Box>
 
-          {selectedServiceIds.length > 0 ? (
-            <Stack spacing={1.5}>
-              <Typography variant="body2" color="text.secondary">
+              {selectedServiceIds.length > 0 ? (
+                <Stack spacing={1.5}>
+                  <Typography variant="body2" color="text.secondary">
+                    {t('book.selectedServicesCount', { count: selectedServiceIds.length })} ·{' '}
+                    {t('admin.totalDurationFormatted', {
+                      duration: formatBookedTime(effectiveDurationMinutes),
+                    })}
+                  </Typography>
+                  {durationOverrideControls}
+                </Stack>
+              ) : null}
+            </>
+          ) : null}
+
+          {showBookingStep ? (
+            <>
+              {employees && employees.length > 0 && onEmployeeChange ? (
+                <TextField
+                  select
+                  label={t('book.employeeTitle')}
+                  value={selectedEmployeeId ?? ''}
+                  onChange={(event) => {
+                    setStartAt(null)
+                    onEmployeeChange(event.target.value || null)
+                  }}
+                  fullWidth
+                >
+                  <MenuItem value="">{t('book.employeeAny')}</MenuItem>
+                  {employees.map((emp) => (
+                    <MenuItem key={emp.id} value={emp.id}>
+                      {emp.displayName}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              ) : null}
+
+              <Paper
+                variant="outlined"
+                component="section"
+                aria-labelledby="admin-manual-date"
+                sx={{ p: { xs: 2, sm: 3 }, maxWidth: 640 }}
+              >
+                <Typography
+                  id="admin-manual-date"
+                  variant="h2"
+                  sx={{ fontSize: '1.15rem', mb: 1.5 }}
+                >
+                  {t('book.step.date')}
+                </Typography>
+                <BookingMonthCalendar
+                  monthAnchorYmd={monthAnchorYmd}
+                  selectedDate={selectedDate}
+                  todayYmd={todayYmd}
+                  availableDates={availableDates}
+                  loading={monthSlotsLoading}
+                  error={monthSlotsError}
+                  onMonthAnchorChange={(anchorYmd) => {
+                    manualMonthNavRef.current = true
+                    setStartAt(null)
+                    onMonthAnchorChange(anchorYmd)
+                  }}
+                  onSelectDate={(dateYmd) => {
+                    setStartAt(null)
+                    onDateChange(dateYmd)
+                  }}
+                />
+              </Paper>
+
+              {selectedDate === null &&
+              selectedServiceIds.length > 0 &&
+              !monthSlotsLoading &&
+              !monthSlotsError &&
+              monthSlots !== undefined &&
+              availableDates !== null &&
+              availableDates.size === 0 ? (
+                <Alert severity="info">{t('admin.noSlots')}</Alert>
+              ) : null}
+
+              {selectedDate && selectedServiceIds.length > 0 ? (
+                <>
+                  <Typography variant="subtitle2">{t('admin.timeFreeLabel')}</Typography>
+                  {slotsLoading ? <CircularProgress size={24} /> : null}
+                  {showsNextFreeSuggestion ? (
+                    <Alert severity="info" sx={{ py: 0.5 }}>
+                      {t('admin.nextFreeSlotHint')}
+                    </Alert>
+                  ) : null}
+                  {mode === 'edit' &&
+                  startAt &&
+                  slots &&
+                  !slots.some((slot) => slot.startAt === startAt) ? (
+                    <Alert severity="info" sx={{ py: 0.5 }}>
+                      {t('admin.currentSlotKept', {
+                        time: formatViennaTime(startAt, intlLocale),
+                      })}
+                    </Alert>
+                  ) : null}
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                    {slots?.map((slot, index) => (
+                      <Button
+                        key={slot.startAt}
+                        size="small"
+                        variant={startAt === slot.startAt ? 'contained' : 'outlined'}
+                        onClick={() => setStartAt(slot.startAt)}
+                        sx={{ gap: 0.75 }}
+                      >
+                        {formatViennaTime(slot.startAt, intlLocale)}
+                        {index === 0 ? (
+                          <Chip
+                            size="small"
+                            label={t('admin.nextFreeSlotTag')}
+                            color={startAt === slot.startAt ? 'default' : 'primary'}
+                            variant={startAt === slot.startAt ? 'filled' : 'outlined'}
+                            sx={{
+                              height: 20,
+                              fontSize: '0.7rem',
+                              bgcolor:
+                                startAt === slot.startAt ? 'rgba(255,255,255,0.22)' : undefined,
+                              color: startAt === slot.startAt ? 'inherit' : undefined,
+                              '& .MuiChip-label': { px: 0.75 },
+                            }}
+                          />
+                        ) : null}
+                      </Button>
+                    ))}
+                  </Box>
+                  {slots && slots.length === 0 ? (
+                    <Alert severity="info">{t('admin.noSlots')}</Alert>
+                  ) : null}
+                </>
+              ) : null}
+
+              <TextField
+                label={t('book.firstName')}
+                value={firstName}
+                onChange={(event) => {
+                  const next = event.target.value
+                  setFirstName(next)
+                  setSelectedCustomerId(null)
+                  setSelectedHistoryItemId(null)
+                  setUnmatchedServiceNotice(false)
+                  notifyCustomerLookup({ firstName: next, lastName, email })
+                }}
+                required
+                fullWidth
+              />
+              <TextField
+                label={t('book.lastName')}
+                value={lastName}
+                onChange={(event) => {
+                  const next = event.target.value
+                  setLastName(next)
+                  setSelectedCustomerId(null)
+                  setSelectedHistoryItemId(null)
+                  setUnmatchedServiceNotice(false)
+                  notifyCustomerLookup({ firstName, lastName: next, email })
+                }}
+                required
+                fullWidth
+              />
+              <TextField
+                label={t('admin.phoneOptional')}
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+                fullWidth
+              />
+              <TextField
+                label={t('admin.emailOptional')}
+                value={email}
+                onChange={(event) => {
+                  const next = event.target.value
+                  setEmail(next)
+                  notifyCustomerLookup({
+                    customerId: selectedCustomerId,
+                    firstName,
+                    lastName,
+                    email: next,
+                  })
+                }}
+                fullWidth
+              />
+              <TextField
+                label={t('admin.noteOptional')}
+                value={internalNote}
+                onChange={(event) => setInternalNote(event.target.value)}
+                fullWidth
+                multiline
+                minRows={2}
+              />
+
+              {submitError ? <Alert severity="error">{submitError}</Alert> : null}
+
+              <Button
+                variant="contained"
+                disabled={
+                  isSubmitting ||
+                  selectedServiceIds.length === 0 ||
+                  !startAt ||
+                  firstName.trim().length === 0 ||
+                  lastName.trim().length === 0
+                }
+                onClick={() => {
+                  if (selectedServiceIds.length === 0 || !startAt) return
+                  onSubmit({
+                    serviceIds: selectedServiceIds,
+                    ...(selectedEmployeeId ? { employeeId: selectedEmployeeId } : {}),
+                    startAt,
+                    ...(durationMinutesOverride !== null ? { durationMinutesOverride } : {}),
+                    firstName: firstName.trim(),
+                    lastName: lastName.trim(),
+                    phone: phone.trim(),
+                    email: email.trim().length > 0 ? email.trim() : null,
+                    internalNote: internalNote.trim().length > 0 ? internalNote.trim() : null,
+                  })
+                }}
+              >
+                {isSubmitting
+                  ? t('admin.saving')
+                  : isSchedulingRequest
+                    ? t('admin.scheduleAndConfirm')
+                    : mode === 'edit'
+                      ? t('admin.saveReservation')
+                      : t('admin.createReservation')}
+              </Button>
+            </>
+          ) : null}
+        </Stack>
+      </Paper>
+
+      {isTwoStepCreate && step === 1 && selectedServiceIds.length > 0 && onContinueToDate ? (
+        <Paper
+          elevation={4}
+          sx={{
+            position: 'sticky',
+            bottom: 12,
+            zIndex: 10,
+            p: 2,
+            borderRadius: 2,
+            border: '1px solid',
+            borderColor: 'divider',
+          }}
+          aria-live="polite"
+        >
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={1.5}
+            sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}
+          >
+            <Box>
+              <Typography sx={{ fontWeight: 600 }}>
                 {t('book.selectedServicesCount', { count: selectedServiceIds.length })} ·{' '}
                 {t('admin.totalDurationFormatted', {
                   duration: formatBookedTime(effectiveDurationMinutes),
                 })}
               </Typography>
-              {onDurationOverrideChange ? (
-                <Stack
-                  direction="row"
-                  spacing={1}
-                  sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}
-                >
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    disabled={effectiveDurationMinutes <= MIN_MANUAL_DURATION_MINUTES}
-                    onClick={() => {
-                      setStartAt(null)
-                      setDurationDraft(null)
-                      onDurationOverrideChange(
-                        Math.max(MIN_MANUAL_DURATION_MINUTES, effectiveDurationMinutes - 15),
-                      )
-                    }}
-                  >
-                    -15 min
-                  </Button>
-                  <TextField
-                    label={t('admin.durationOverrideLabel')}
-                    type="text"
-                    size="small"
-                    value={durationInputValue}
-                    error={durationDraftOutOfRange}
-                    onChange={(event) => {
-                      const raw = event.target.value
-                      if (!/^\d*$/.test(raw)) return
-                      setDurationDraft(raw)
-                      const parsed = parseDurationMinutes(raw)
-                      if (parsed !== null) {
-                        setStartAt(null)
-                        onDurationOverrideChange(parsed === totalDurationMinutes ? null : parsed)
-                      }
-                    }}
-                    onBlur={() => {
-                      if (durationDraft === null) return
-                      const clamped = clampDurationMinutes(durationDraft)
-                      if (clamped !== null) {
-                        if (clamped !== effectiveDurationMinutes) {
-                          setStartAt(null)
-                        }
-                        onDurationOverrideChange(clamped === totalDurationMinutes ? null : clamped)
-                      }
-                      setDurationDraft(null)
-                    }}
-                    slotProps={{ htmlInput: { inputMode: 'numeric', pattern: '[0-9]*' } }}
-                    sx={{ width: 170 }}
-                  />
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    disabled={effectiveDurationMinutes >= MAX_MANUAL_DURATION_MINUTES}
-                    onClick={() => {
-                      setStartAt(null)
-                      setDurationDraft(null)
-                      onDurationOverrideChange(
-                        Math.min(MAX_MANUAL_DURATION_MINUTES, effectiveDurationMinutes + 15),
-                      )
-                    }}
-                  >
-                    +15 min
-                  </Button>
-                  {durationMinutesOverride !== null &&
-                  durationMinutesOverride !== totalDurationMinutes ? (
-                    <Button
-                      size="small"
-                      onClick={() => {
-                        setStartAt(null)
-                        setDurationDraft(null)
-                        onDurationOverrideChange(null)
-                      }}
-                    >
-                      {t('admin.durationOverrideReset', {
-                        duration: formatBookedTime(totalDurationMinutes),
-                      })}
-                    </Button>
-                  ) : null}
-                </Stack>
-              ) : null}
-            </Stack>
-          ) : null}
-
-          {employees && employees.length > 0 && onEmployeeChange ? (
-            <TextField
-              select
-              label={t('book.employeeTitle')}
-              value={selectedEmployeeId ?? ''}
-              onChange={(event) => onEmployeeChange(event.target.value || null)}
-              fullWidth
+              <Typography variant="body2" color="text.secondary">
+                {selectedServiceNames.join(' + ')}
+              </Typography>
+            </Box>
+            <Button
+              variant="contained"
+              onClick={() => {
+                setStartAt(null)
+                onContinueToDate()
+              }}
             >
-              <MenuItem value="">{t('book.employeeAny')}</MenuItem>
-              {employees.map((emp) => (
-                <MenuItem key={emp.id} value={emp.id}>
-                  {emp.displayName}
-                </MenuItem>
-              ))}
-            </TextField>
-          ) : null}
-
-          <Paper
-            variant="outlined"
-            component="section"
-            aria-labelledby="admin-manual-date"
-            sx={{ p: { xs: 2, sm: 3 }, maxWidth: 640 }}
-          >
-            <Typography id="admin-manual-date" variant="h2" sx={{ fontSize: '1.15rem', mb: 1.5 }}>
-              {t('book.step.date')}
-            </Typography>
-            <BookingMonthCalendar
-              monthAnchorYmd={monthAnchorYmd}
-              selectedDate={selectedDate}
-              todayYmd={todayYmd}
-              availableDates={availableDates}
-              loading={monthSlotsLoading}
-              error={monthSlotsError}
-              onMonthAnchorChange={(anchorYmd) => {
-                setStartAt(null)
-                onMonthAnchorChange(anchorYmd)
-              }}
-              onSelectDate={(dateYmd) => {
-                setStartAt(null)
-                onDateChange(dateYmd)
-              }}
-            />
-          </Paper>
-
-          {selectedDate && selectedServiceIds.length > 0 ? (
-            <>
-              <Typography variant="subtitle2">{t('admin.timeFreeLabel')}</Typography>
-              {slotsLoading ? <CircularProgress size={24} /> : null}
-              {showsNextFreeSuggestion ? (
-                <Alert severity="info" sx={{ py: 0.5 }}>
-                  {t('admin.nextFreeSlotHint')}
-                </Alert>
-              ) : null}
-              {mode === 'edit' &&
-              startAt &&
-              slots &&
-              !slots.some((slot) => slot.startAt === startAt) ? (
-                <Alert severity="info" sx={{ py: 0.5 }}>
-                  {t('admin.currentSlotKept', {
-                    time: formatViennaTime(startAt, intlLocale),
-                  })}
-                </Alert>
-              ) : null}
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                {slots?.map((slot, index) => (
-                  <Button
-                    key={slot.startAt}
-                    size="small"
-                    variant={startAt === slot.startAt ? 'contained' : 'outlined'}
-                    onClick={() => setStartAt(slot.startAt)}
-                    sx={{ gap: 0.75 }}
-                  >
-                    {formatViennaTime(slot.startAt, intlLocale)}
-                    {index === 0 ? (
-                      <Chip
-                        size="small"
-                        label={t('admin.nextFreeSlotTag')}
-                        color={startAt === slot.startAt ? 'default' : 'primary'}
-                        variant={startAt === slot.startAt ? 'filled' : 'outlined'}
-                        sx={{
-                          height: 20,
-                          fontSize: '0.7rem',
-                          bgcolor: startAt === slot.startAt ? 'rgba(255,255,255,0.22)' : undefined,
-                          color: startAt === slot.startAt ? 'inherit' : undefined,
-                          '& .MuiChip-label': { px: 0.75 },
-                        }}
-                      />
-                    ) : null}
-                  </Button>
-                ))}
-              </Box>
-              {slots && slots.length === 0 ? (
-                <Alert severity="info">{t('admin.noSlots')}</Alert>
-              ) : null}
-            </>
-          ) : null}
-
-          <TextField
-            label={t('book.firstName')}
-            value={firstName}
-            onChange={(event) => {
-              const next = event.target.value
-              setFirstName(next)
-              setSelectedCustomerId(null)
-              setSelectedHistoryItemId(null)
-              setUnmatchedServiceNotice(false)
-              notifyCustomerLookup({ firstName: next, lastName, email })
-            }}
-            required
-            fullWidth
-          />
-          <TextField
-            label={t('book.lastName')}
-            value={lastName}
-            onChange={(event) => {
-              const next = event.target.value
-              setLastName(next)
-              setSelectedCustomerId(null)
-              setSelectedHistoryItemId(null)
-              setUnmatchedServiceNotice(false)
-              notifyCustomerLookup({ firstName, lastName: next, email })
-            }}
-            required
-            fullWidth
-          />
-          <TextField
-            label={t('admin.phoneOptional')}
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            fullWidth
-          />
-          <TextField
-            label={t('admin.emailOptional')}
-            value={email}
-            onChange={(event) => {
-              const next = event.target.value
-              setEmail(next)
-              notifyCustomerLookup({
-                customerId: selectedCustomerId,
-                firstName,
-                lastName,
-                email: next,
-              })
-            }}
-            fullWidth
-          />
-          <TextField
-            label={t('admin.noteOptional')}
-            value={internalNote}
-            onChange={(event) => setInternalNote(event.target.value)}
-            fullWidth
-            multiline
-            minRows={2}
-          />
-
-          {submitError ? <Alert severity="error">{submitError}</Alert> : null}
-
-          <Button
-            variant="contained"
-            disabled={
-              isSubmitting ||
-              selectedServiceIds.length === 0 ||
-              !startAt ||
-              firstName.trim().length === 0 ||
-              lastName.trim().length === 0
-            }
-            onClick={() => {
-              if (selectedServiceIds.length === 0 || !startAt) return
-              onSubmit({
-                serviceIds: selectedServiceIds,
-                ...(selectedEmployeeId ? { employeeId: selectedEmployeeId } : {}),
-                startAt,
-                ...(durationMinutesOverride !== null ? { durationMinutesOverride } : {}),
-                firstName: firstName.trim(),
-                lastName: lastName.trim(),
-                phone: phone.trim(),
-                email: email.trim().length > 0 ? email.trim() : null,
-                internalNote: internalNote.trim().length > 0 ? internalNote.trim() : null,
-              })
-            }}
-          >
-            {isSubmitting
-              ? t('admin.saving')
-              : isSchedulingRequest
-                ? t('admin.scheduleAndConfirm')
-                : mode === 'edit'
-                  ? t('admin.saveReservation')
-                  : t('admin.createReservation')}
-          </Button>
-        </Stack>
-      </Paper>
+              {t('book.continueToDate')}
+            </Button>
+          </Stack>
+        </Paper>
+      ) : null}
     </Stack>
   )
 }

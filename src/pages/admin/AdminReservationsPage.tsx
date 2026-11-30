@@ -40,6 +40,10 @@ export type AdminReservationsPageProps = {
   privacyToggleError?: string | null
   onSelectReservation: (reservationId: string) => void
   onToggleBlockedSlotPrivacy?: (slotId: string, isPrivate: boolean) => void
+  onDeleteBlockedSlot?: (slotId: string) => Promise<void>
+  deleteBlockedSlotBusy?: boolean
+  deleteBlockedSlotError?: string | null
+  onClearDeleteBlockedSlotError?: () => void
   onCalendarClick: () => void
 }
 
@@ -52,6 +56,10 @@ export const AdminReservationsPage: React.FunctionComponent<AdminReservationsPag
   privacyToggleError = null,
   onSelectReservation,
   onToggleBlockedSlotPrivacy,
+  onDeleteBlockedSlot,
+  deleteBlockedSlotBusy = false,
+  deleteBlockedSlotError = null,
+  onClearDeleteBlockedSlotError,
   onCalendarClick,
 }) => {
   const { t, intlLocale } = useLocale()
@@ -192,8 +200,12 @@ export const AdminReservationsPage: React.FunctionComponent<AdminReservationsPag
         slot={selectedSlot}
         busy={privacyToggleBusy}
         error={privacyToggleError}
+        deleteBusy={deleteBlockedSlotBusy}
+        deleteError={deleteBlockedSlotError}
         onClose={() => setSelectedSlotId(null)}
         onTogglePrivacy={onToggleBlockedSlotPrivacy}
+        onDelete={onDeleteBlockedSlot}
+        onClearDeleteError={onClearDeleteBlockedSlotError}
       />
     </Stack>
   )
