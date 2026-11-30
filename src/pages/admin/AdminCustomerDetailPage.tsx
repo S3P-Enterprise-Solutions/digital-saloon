@@ -23,7 +23,7 @@ import {
 } from '@mui/material'
 
 import type { CustomerDetailResponse, SaveCustomerInput } from '../../data/customersApi'
-import { formatViennaDateTime } from '../../data/dateFormat'
+import { formatViennaDateTimeOrFallback } from '../../data/dateFormat'
 import { reservationStatusColor } from '../../data/reservationStatus'
 import type { Customer, ReservationStatus } from '../../data/schemas'
 import { formatBookedTime } from '../../data/weekPlanner'
@@ -285,7 +285,13 @@ export const AdminCustomerDetailPage: React.FunctionComponent<AdminCustomerDetai
                     {detail.history.map((item) =>
                       item.kind === 'reservation' ? (
                         <TableRow key={item.id} hover>
-                          <TableCell>{formatViennaDateTime(item.startAt, intlLocale)}</TableCell>
+                          <TableCell>
+                            {formatViennaDateTimeOrFallback(
+                              item.startAt,
+                              t('manage.unscheduledDate'),
+                              intlLocale,
+                            )}
+                          </TableCell>
                           <TableCell>
                             <Typography sx={{ fontWeight: 500 }}>{item.serviceName}</Typography>
                             {item.internalNote ? (
@@ -333,7 +339,13 @@ export const AdminCustomerDetailPage: React.FunctionComponent<AdminCustomerDetai
                         </TableRow>
                       ) : (
                         <TableRow key={item.id} hover>
-                          <TableCell>{formatViennaDateTime(item.startAt, intlLocale)}</TableCell>
+                          <TableCell>
+                            {formatViennaDateTimeOrFallback(
+                              item.startAt,
+                              t('manage.unscheduledDate'),
+                              intlLocale,
+                            )}
+                          </TableCell>
                           <TableCell>
                             <Typography sx={{ fontWeight: 500 }}>{item.title}</Typography>
                             {item.description ? (

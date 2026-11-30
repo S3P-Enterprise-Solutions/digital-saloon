@@ -153,6 +153,12 @@ const QUALITY_WEIGHT: Record<ServiceMatchQuality, number> = {
   other: 2,
 }
 
+function timestampOrZero(iso: string | null | undefined): number {
+  if (!iso) return 0
+  const time = new Date(iso).getTime()
+  return Number.isNaN(time) ? 0 : time
+}
+
 /**
  * Ranks a customer's past SalonFlow + Google Calendar appointments against the currently
  * selected service name(s) so similar past appointments (e.g. previous Balayage / Colouring)
@@ -186,7 +192,7 @@ export function rankCustomerHistoryByService(
     .sort((a, b) => {
       const qualityDiff = QUALITY_WEIGHT[a.matchQuality] - QUALITY_WEIGHT[b.matchQuality]
       if (qualityDiff !== 0) return qualityDiff
-      return new Date(b.item.startAt).getTime() - new Date(a.item.startAt).getTime()
+      return timestampOrZero(b.item.startAt) - timestampOrZero(a.item.startAt)
     })
 
   const recommendedMatch =

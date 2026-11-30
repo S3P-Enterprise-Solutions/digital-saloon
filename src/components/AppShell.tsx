@@ -2,6 +2,7 @@ import type * as React from 'react'
 import { useState } from 'react'
 import {
   Alert,
+  Badge,
   Box,
   Button,
   Container,
@@ -31,7 +32,14 @@ import { useOnlineStatus } from '../hooks/useNetworkStatus'
 import { useLocale } from '../i18n'
 import { localeLabels, locales } from '../i18n'
 import { brand } from '../theme'
-import { FooterLink, Header, LanguageSwitch, NavIconButton, NavLink } from './AppShell.styles'
+import {
+  FooterLink,
+  Header,
+  LanguageSwitch,
+  NavIconButton,
+  NavLink,
+  PendingCountBadge,
+} from './AppShell.styles'
 import { PullToRefresh } from './PullToRefresh'
 import { HeaderWordmark } from './Wordmark'
 
@@ -43,6 +51,7 @@ export type AppShellProps = {
   email: string | null
   appMode?: AppMode
   activeAdminNav: AdminNavItem | null
+  pendingCount?: number
   /** `full` lets the page own its width (home page bands); `wide` suits dashboards. */
   contentWidth: 'contained' | 'wide' | 'full'
   isNavigating?: boolean
@@ -65,6 +74,7 @@ export const AppShell: React.FunctionComponent<AppShellProps> = ({
   email,
   appMode = 'all',
   activeAdminNav,
+  pendingCount = 0,
   contentWidth,
   isNavigating = false,
   onBookPrefetch,
@@ -149,14 +159,25 @@ export const AppShell: React.FunctionComponent<AppShellProps> = ({
                   sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
                 >
                   {t('nav.staffPending')}
+                  {pendingCount > 0 ? (
+                    <PendingCountBadge>
+                      {pendingCount > 99 ? '99+' : pendingCount}
+                    </PendingCountBadge>
+                  ) : null}
                 </NavLink>
                 <NavIconButton
-                  aria-label={t('nav.staffPending')}
+                  aria-label={
+                    pendingCount > 0
+                      ? `${t('nav.staffPending')} (${pendingCount})`
+                      : t('nav.staffPending')
+                  }
                   aria-current={activeAdminNav === 'pending' ? 'page' : undefined}
                   onClick={onAdminPendingClick}
                   sx={{ display: { xs: 'inline-flex', sm: 'none' } }}
                 >
-                  <MarkEmailUnreadOutlinedIcon />
+                  <Badge badgeContent={pendingCount} color="error" max={99}>
+                    <MarkEmailUnreadOutlinedIcon />
+                  </Badge>
                 </NavIconButton>
                 <NavLink
                   type="button"

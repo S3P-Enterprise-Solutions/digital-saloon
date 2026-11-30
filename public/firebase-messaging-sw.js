@@ -21,6 +21,14 @@ self.addEventListener('push', (event) => {
   const title = data.title || notification.title || 'SalonFlow'
   const body = data.body || notification.body || ''
   const link = data.link || fcmOptions.link || '/admin'
+  const swIcon = new URL(self.location.href).searchParams.get('icon')
+  const icon =
+    (typeof data.icon === 'string' && data.icon.startsWith('/') ? data.icon : null) ||
+    (typeof notification.icon === 'string' && notification.icon.startsWith('/')
+      ? notification.icon
+      : null) ||
+    (swIcon && swIcon.startsWith('/') ? swIcon : null) ||
+    '/favicon.svg'
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
@@ -41,7 +49,7 @@ self.addEventListener('push', (event) => {
 
       return self.registration.showNotification(title, {
         body,
-        icon: '/favicon.svg',
+        icon,
         tag: data.reservationId ? `reservation-${data.reservationId}` : undefined,
         data: { link },
       })

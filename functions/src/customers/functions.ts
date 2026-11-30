@@ -60,8 +60,8 @@ export type CustomerHistoryItem =
       kind: 'reservation'
       id: string
       reservationId: string
-      startAt: string
-      endAt: string
+      startAt: string | null
+      endAt: string | null
       durationMinutes: number
       serviceIds: string[]
       serviceName: string
@@ -83,7 +83,21 @@ export type CustomerHistoryItem =
       employeeId: string | null
     }
 
-function minutesBetween(startAt: string, endAt: string): number {
+function toValidIsoOrNull(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  return Number.isNaN(new Date(trimmed).getTime()) ? null : trimmed
+}
+
+function historySortTime(startAt: string | null): number {
+  if (!startAt) return 0
+  const time = new Date(startAt).getTime()
+  return Number.isNaN(time) ? 0 : time
+}
+
+function minutesBetween(startAt: string | null, endAt: string | null): number {
+  if (!startAt || !endAt) return 0
   const diff = new Date(endAt).getTime() - new Date(startAt).getTime()
   if (!Number.isFinite(diff) || diff <= 0) return 0
   return Math.round(diff / 60_000)
@@ -186,8 +200,8 @@ async function loadCustomerHistory(
       )
       if (!matches) continue
 
-      const startAt = String(data.startAt ?? '')
-      const endAt = String(data.endAt ?? '')
+      const startAt = toValidIsoOrNull(data.startAt)
+      const endAt = toValidIsoOrNull(data.endAt)
       const serviceIds = Array.isArray(data.serviceIds)
         ? data.serviceIds.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
         : typeof data.serviceId === 'string' && data.serviceId.trim().length > 0
@@ -227,8 +241,9 @@ async function loadCustomerHistory(
       const title = typeof data.title === 'string' ? data.title : ''
       if (!doesCalendarTitleMatchCustomer(title, target.firstName, target.lastName)) continue
 
-      const startAt = String(data.startAt ?? '')
-      const endAt = String(data.endAt ?? '')
+      const startAt = toValidIsoOrNull(data.startAt)
+      const endAt = toValidIsoOrNull(data.endAt)
+      if (!startAt || !endAt) continue
       history.push({
         kind: 'googleCalendar',
         id: `gcal:${doc.id}`,
@@ -242,7 +257,7 @@ async function loadCustomerHistory(
     }
   }
 
-  history.sort((a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime())
+  history.sort((a, b) => historySortTime(b.startAt) - historySortTime(a.startAt))
   return history.slice(0, MAX_HISTORY_ITEMS)
 }
 

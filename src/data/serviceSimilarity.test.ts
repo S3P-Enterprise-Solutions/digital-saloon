@@ -153,4 +153,39 @@ describe('matchServicesForHistoryItem', () => {
     )
     expect(ids).toEqual(['svc-color', 'svc-cut'])
   })
+
+  it('ranks unscheduled reservations with null or empty startAt after scheduled items', () => {
+    const result = rankCustomerHistoryByService(
+      [
+        {
+          kind: 'reservation',
+          id: 'res:unscheduled',
+          reservationId: 'unscheduled',
+          startAt: null,
+          endAt: null,
+          durationMinutes: 60,
+          serviceName: 'Damenschnitt',
+          status: 'PENDING',
+          employeeName: null,
+          notes: null,
+          internalNote: null,
+        },
+        {
+          kind: 'reservation',
+          id: 'res:scheduled',
+          reservationId: 'scheduled',
+          startAt: '2026-09-10T09:00:00.000Z',
+          endAt: '2026-09-10T10:00:00.000Z',
+          durationMinutes: 60,
+          serviceName: 'Damenschnitt',
+          status: 'COMPLETED',
+          employeeName: null,
+          notes: null,
+          internalNote: null,
+        },
+      ],
+      ['Damenschnitt'],
+    )
+    expect(result.items.map((entry) => entry.item.id)).toEqual(['res:scheduled', 'res:unscheduled'])
+  })
 })
