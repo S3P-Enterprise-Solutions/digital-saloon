@@ -224,6 +224,17 @@ export const updateEmployeeProfile = onCall({ region: functionsRegion }, async (
     throw new HttpsError('not-found', 'Employee not found.')
   }
   await empRef.update(updates)
+
+  const nextDisplayName = typeof updates.displayName === 'string' ? updates.displayName : undefined
+  if (nextDisplayName !== undefined && nextDisplayName !== existing.data()?.displayName) {
+    const userRef = getFirestore().collection('users').doc(employeeUid)
+    const userSnap = await userRef.get()
+    if (userSnap.exists) {
+      await userRef.update({ displayName: nextDisplayName })
+    }
+    await getAuth().updateUser(employeeUid, { displayName: nextDisplayName })
+  }
+
   return { ok: true as const }
 })
 

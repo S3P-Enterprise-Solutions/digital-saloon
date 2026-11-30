@@ -6,6 +6,7 @@ export type EmployeeCallableFailure =
   | 'passwordTooShort'
   | 'alreadyExists'
   | 'notFound'
+  | 'tooManyRequests'
   | 'featureDisabled'
   | 'authDisabledBookable'
   | 'mustBeAdmin'
@@ -35,6 +36,15 @@ export function employeeCallableFailureOf(error: unknown): EmployeeCallableFailu
       : ''
   const message = normalizeCallableErrorMessage(rawErrorMessage(error)).toLowerCase()
 
+  if (code === 'auth/too-many-requests') {
+    return 'tooManyRequests'
+  }
+  if (code === 'auth/invalid-email') {
+    return 'emailInvalid'
+  }
+  if (code === 'auth/user-not-found') {
+    return 'notFound'
+  }
   if (code === 'functions/already-exists' || message.includes('already exists')) {
     return 'alreadyExists'
   }

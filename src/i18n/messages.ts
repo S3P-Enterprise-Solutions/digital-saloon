@@ -459,6 +459,7 @@ export type Messages = {
   'admin.employeesError.passwordTooShort': string
   'admin.employeesError.alreadyExists': string
   'admin.employeesError.notFound': string
+  'admin.employeesError.tooManyRequests': string
   'admin.employeesError.featureDisabled': string
   'admin.employeesError.authDisabledBookable': string
   'admin.employeesError.mustBeAdmin': string
@@ -1232,6 +1233,8 @@ export const de: Messages = {
   'admin.employeesError.passwordTooShort': 'Das Passwort muss mindestens 8 Zeichen haben.',
   'admin.employeesError.alreadyExists': 'Für diese Person existiert bereits ein Profil.',
   'admin.employeesError.notFound': 'Mitarbeiterprofil wurde nicht gefunden.',
+  'admin.employeesError.tooManyRequests':
+    'Zu viele Versuche. Bitte kurz warten und erneut versuchen.',
   'admin.employeesError.featureDisabled':
     'Mitarbeiterverwaltung ist für diesen Salon nicht aktiviert.',
   'admin.employeesError.authDisabledBookable':
@@ -2017,6 +2020,7 @@ export const it: Messages = {
   'admin.employeesError.passwordTooShort': 'La password deve avere almeno 8 caratteri.',
   'admin.employeesError.alreadyExists': 'Esiste già un profilo per questa persona.',
   'admin.employeesError.notFound': 'Profilo collaboratore non trovato.',
+  'admin.employeesError.tooManyRequests': 'Troppi tentativi. Attendi un momento e riprova.',
   'admin.employeesError.featureDisabled':
     'La gestione collaboratori non è attiva per questo salone.',
   'admin.employeesError.authDisabledBookable':

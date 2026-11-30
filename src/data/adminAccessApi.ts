@@ -100,10 +100,13 @@ export async function createEmployeeAccount(
   )
   const result = await fn(input)
   if (input.mode === 'invite') {
+    // Firebase Admin SDK cannot send emails directly; trigger Firebase Auth's built-in
+    // password-reset email from the client SDK so no third-party SMTP provider is needed.
     try {
       await sendEmployeePasswordEmail(result.data.email || input.email)
       return { member: result.data, inviteEmailSent: true }
-    } catch {
+    } catch (error: unknown) {
+      console.error('Failed to send employee invite password email:', error)
       return { member: result.data, inviteEmailSent: false }
     }
   }

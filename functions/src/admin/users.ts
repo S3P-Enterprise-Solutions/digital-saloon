@@ -234,6 +234,9 @@ export const createEmployeeAccount = onCall({ region: functionsRegion }, async (
   assertEmployeeManagementFeatureEnabled()
   const { email, displayName, mode, password } = validateEmployeeAccountInput(request.data)
   const db = getFirestore()
+  // Invite mode uses an unknown random initial password so the email/password provider is active;
+  // Firebase Admin SDK cannot send emails directly, so the client triggers Firebase Auth's built-in
+  // `sendPasswordResetEmail` right after this callable succeeds.
   const effectivePassword =
     mode === 'invite' ? randomBytes(32).toString('base64url') : (password ?? '')
 

@@ -1093,6 +1093,8 @@ export const AdminSettingsPage: React.FunctionComponent<AdminSettingsPageProps> 
             buttonLabel={t('admin.employeeCreateButton')}
             successMessage={t('admin.employeeCreated')}
             onCreate={async (input) => {
+              // Legacy settings fallback (only shown when employeeManagementEnabled is off)
+              // intentionally keeps direct password creation.
               await onCreateEmployee({ mode: 'password', ...input })
             }}
           />

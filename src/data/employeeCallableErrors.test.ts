@@ -38,6 +38,18 @@ describe('employeeCallableErrors', () => {
     ).toBe('alreadyExists')
   })
 
+  it('maps Firebase Auth client error codes for password reset', () => {
+    expect(employeeCallableFailureOf({ code: 'auth/invalid-email', message: 'bad email' })).toBe(
+      'emailInvalid',
+    )
+    expect(employeeCallableFailureOf({ code: 'auth/user-not-found', message: 'missing' })).toBe(
+      'notFound',
+    )
+    expect(employeeCallableFailureOf({ code: 'auth/too-many-requests', message: 'quota' })).toBe(
+      'tooManyRequests',
+    )
+  })
+
   it('translates via i18n key', () => {
     const t = (key: string) => (key === 'admin.employeesError.displayNameInvalid' ? 'DE' : key)
     expect(translateEmployeeCallableError(new Error('displayName is invalid. [400]'), t)).toBe('DE')
